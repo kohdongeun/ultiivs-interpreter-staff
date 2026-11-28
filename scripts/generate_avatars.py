@@ -1,23 +1,32 @@
-"""Generate interpreter avatar images with the OpenAI Images API.
+"""Generate interpreter avatar images with Pollinations.ai (Flux model).
+
+Pollinations is free and needs no API key: an image is fetched from a URL
+that carries the prompt and the generation options.
 
 Usage:
-    OPENAI_API_KEY=... python scripts/generate_avatars.py [name ...]
+    python scripts/generate_avatars.py [name ...]
 
 Images are written to assets/avatars/. Pass one or more avatar names
-(e.g. male_interpreter) to regenerate only those.
+(e.g. male_interpreter) to regenerate only those. Set AVATAR_SEED to try
+a different variation.
 """
 
-import base64
+import io
 import os
 import sys
+import time
 from pathlib import Path
+from urllib.parse import quote
 
 import requests
+from PIL import Image
 
-API_URL = "https://api.openai.com/v1/images/generations"
-MODEL = os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-1")
-SIZE = "1024x1536"  # portrait, highest portrait resolution for gpt-image-1
-QUALITY = "high"
+BASE_URL = "https://image.pollinations.ai/prompt/"
+MODEL = "flux"
+WIDTH = 1024
+HEIGHT = 1024
+SEED = int(os.environ.get("AVATAR_SEED", "42"))
+RETRIES = 3
 
 OUT_DIR = Path(__file__).resolve().parent.parent / "assets" / "avatars"
 
@@ -45,36 +54,36 @@ AVATARS = {
 }
 
 
-def generate(name: str, prompt: str, api_key: str) -> Path:
-    resp = requests.post(
-        API_URL,
-        headers={"Authorization": f"Bearer {api_key}"},
-        json={
-            "model": MODEL,
-            "prompt": prompt,
-            "size": SIZE,
-            "quality": QUALITY,
-            "n": 1,
-        },
-        timeout=300,
-    )
-    if resp.status_code != 200:
-        raise RuntimeError(f"{name}: HTTP {resp.status_code}: {resp.text[:500]}")
-    data = resp.json()["data"][0]
-    if "b64_json" in data:
-        image_bytes = base64.b64decode(data["b64_json"])
-    else:
-        image_bytes = requests.get(data["url"], timeout=120).content
-    out = OUT_DIR / f"{name}.png"
-    out.write_bytes(image_bytes)
-    return out
+def generate(name: str, prompt: str) -> Path:
+    url = BASE_URL + quote(prompt, safe="")
+    params = {
+        "model": MODEL,
+        "width": WIDTH,
+        "height": HEIGHT,
+        "seed": SEED,
+        "nologo": "true",
+        "enhance": "false",
+        "safe": "true",
+    }
+    last_error = None
+    for attempt in range(1, RETRIES + 1):
+        try:
+            resp = requests.get(url, params=params, timeout=300)
+            if resp.status_code == 200 and resp.headers.get("content-type", "").startswith("image/"):
+                # Pollinations returns JPEG; re-encode as PNG for the .png file.
+                image = Image.open(io.BytesIO(resp.content)).convert("RGB")
+                out = OUT_DIR / f"{name}.png"
+                image.save(out, format="PNG")
+                return out
+            last_error = f"HTTP {resp.status_code}: {resp.text[:300]}"
+        except requests.RequestException as exc:
+            last_error = str(exc)
+        if attempt < RETRIES:
+            time.sleep(10 * attempt)
+    raise RuntimeError(f"{name}: {last_error}")
 
 
 def main() -> int:
-    api_key = os.environ.get("OPENAI_API_KEY")
-    if not api_key:
-        print("OPENAI_API_KEY is not set.", file=sys.stderr)
-        return 1
     names = sys.argv[1:] or list(AVATARS)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     failed = False
@@ -84,8 +93,9 @@ def main() -> int:
             failed = True
             continue
         try:
-            path = generate(name, AVATARS[name], api_key)
-            print(f"Saved {path}")
+            path = generate(name, AVATARS[name])
+            with Image.open(path) as img:
+                print(f"Saved {path} ({img.width}x{img.height})")
         except Exception as exc:  # report and continue with the next image
             print(f"Failed: {exc}", file=sys.stderr)
             failed = True
