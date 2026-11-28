@@ -1,0 +1,6 @@
+numpy>=1.26
+opencv-python-headless>=4.9
+Pillow>=10
+pyvirtualcam>=0.11
+sounddevice>=0.4  # local audio playback for OBS capture
+pytest>=8

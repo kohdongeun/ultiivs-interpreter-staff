@@ -58,4 +58,4 @@ The tests replace the Claude client and edge-tts with fakes, so they need no key
 
 ## Voice samples
 
-`python scripts/generate_voice_samples.py` (run from the repository root) writes `assets/voices/{male,female}_{ko,id,en}.mp3`.
+`python scripts/generate_voice_samples.py` (run from the repository root) writes `assets/samples/{male,female}_{ko,id,en}.mp3` (male: rate -5%, pitch -2Hz; female: rate -3%, volume +5%; see `app/voices.py`).
