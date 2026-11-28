@@ -33,7 +33,7 @@ python -m renderer live --character male --audio assets/samples/male_ko.mp3 asse
 
 # 3) Live consecutive interpretation with the backend running (see backend/README.md):
 #    type an utterance and press Enter; the avatar speaks the interpretation
-python -m renderer live --character female --backend http://localhost:8000 --source ko --target id --domain trade
+python -m renderer live --character female --backend http://localhost:8000 --source ko --target id
 ```
 
 The avatar keeps broadcasting in STANDBY until you press Ctrl-C.

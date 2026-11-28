@@ -11,7 +11,7 @@ Examples (run from the repository root):
   # Live consecutive interpretation: each line typed on stdin is sent to the
   # backend, and the interpreted speech is spoken by the avatar on the camera
   python -m renderer live --character female --backend http://localhost:8000 \\
-      --source ko --target id --domain trade
+      --source ko --target id
 """
 
 from __future__ import annotations
@@ -57,16 +57,6 @@ def cmd_render(args: argparse.Namespace) -> None:
 
 def interpret_loop(engine, args: argparse.Namespace) -> None:
     url = args.backend.rstrip("/") + "/api/interpret"
-    session_id = None
-    try:
-        req = urllib.request.Request(
-            args.backend.rstrip("/") + "/api/sessions",
-            data=json.dumps({"domain": args.domain}).encode(),
-            headers={"content-type": "application/json"},
-        )
-        session_id = json.load(urllib.request.urlopen(req))["session_id"]
-    except Exception as exc:
-        print(f"Could not open a session ({exc}); interpreting without context.")
     print(f"Type {args.source} utterances, one per line (Ctrl-D to quit).")
     for line in sys.stdin:
         text = line.strip()
@@ -74,7 +64,7 @@ def interpret_loop(engine, args: argparse.Namespace) -> None:
             continue
         body = {
             "text": text, "source_lang": args.source, "target_lang": args.target,
-            "domain": args.domain, "character": args.character, "session_id": session_id,
+            "character": args.character, "briefing": args.briefing or "",
         }
         req = urllib.request.Request(
             url, data=json.dumps(body).encode(), headers={"content-type": "application/json"}
@@ -131,7 +121,7 @@ def main() -> None:
     live.add_argument("--backend", help="Interpreter backend URL, e.g. http://localhost:8000")
     live.add_argument("--source", choices=["ko", "id", "en"], default="ko")
     live.add_argument("--target", choices=["ko", "id", "en"], default="id")
-    live.add_argument("--domain", choices=["it", "ai", "trade", "concert"], default="it")
+    live.add_argument("--briefing", help="Meeting briefing passed to the interpreter")
     live.set_defaults(func=cmd_live)
 
     args = parser.parse_args()

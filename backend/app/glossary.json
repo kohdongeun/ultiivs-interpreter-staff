@@ -1,0 +1,511 @@
+{
+  "domains": {
+    "it_ai": {
+      "name": {
+        "ko": "IT·AI",
+        "id": "TI & AI",
+        "en": "IT & AI"
+      },
+      "terms": [
+        {
+          "ko": "클라우드",
+          "id": "komputasi awan / cloud",
+          "en": "cloud",
+          "note": ""
+        },
+        {
+          "ko": "서버",
+          "id": "server",
+          "en": "server",
+          "note": ""
+        },
+        {
+          "ko": "데이터베이스",
+          "id": "basis data",
+          "en": "database",
+          "note": ""
+        },
+        {
+          "ko": "배포",
+          "id": "penerapan / deployment",
+          "en": "deployment",
+          "note": "releasing software to production"
+        },
+        {
+          "ko": "유지보수",
+          "id": "pemeliharaan",
+          "en": "maintenance",
+          "note": ""
+        },
+        {
+          "ko": "보안 취약점",
+          "id": "kerentanan keamanan",
+          "en": "security vulnerability",
+          "note": ""
+        },
+        {
+          "ko": "방화벽",
+          "id": "firewall",
+          "en": "firewall",
+          "note": ""
+        },
+        {
+          "ko": "인증",
+          "id": "autentikasi",
+          "en": "authentication",
+          "note": ""
+        },
+        {
+          "ko": "권한 부여",
+          "id": "otorisasi",
+          "en": "authorization",
+          "note": ""
+        },
+        {
+          "ko": "API",
+          "id": "API",
+          "en": "API",
+          "note": "keep as API in all languages"
+        },
+        {
+          "ko": "오픈소스",
+          "id": "sumber terbuka / open source",
+          "en": "open source",
+          "note": ""
+        },
+        {
+          "ko": "버그",
+          "id": "bug / galat",
+          "en": "bug",
+          "note": ""
+        },
+        {
+          "ko": "패치",
+          "id": "patch / tambalan",
+          "en": "patch",
+          "note": ""
+        },
+        {
+          "ko": "가동 시간",
+          "id": "waktu aktif / uptime",
+          "en": "uptime",
+          "note": ""
+        },
+        {
+          "ko": "장애",
+          "id": "gangguan / insiden",
+          "en": "outage / incident",
+          "note": ""
+        },
+        {
+          "ko": "백업",
+          "id": "cadangan / backup",
+          "en": "backup",
+          "note": ""
+        },
+        {
+          "ko": "마이그레이션",
+          "id": "migrasi",
+          "en": "migration",
+          "note": ""
+        },
+        {
+          "ko": "구독형 서비스",
+          "id": "layanan berlangganan",
+          "en": "subscription service (SaaS)",
+          "note": ""
+        },
+        {
+          "ko": "사용자 인터페이스",
+          "id": "antarmuka pengguna",
+          "en": "user interface (UI)",
+          "note": ""
+        },
+        {
+          "ko": "요구사항 정의서",
+          "id": "dokumen spesifikasi kebutuhan",
+          "en": "requirements specification",
+          "note": ""
+        },
+        {
+          "ko": "인공지능",
+          "id": "kecerdasan buatan",
+          "en": "artificial intelligence (AI)",
+          "note": ""
+        },
+        {
+          "ko": "머신러닝",
+          "id": "pembelajaran mesin",
+          "en": "machine learning",
+          "note": ""
+        },
+        {
+          "ko": "딥러닝",
+          "id": "pembelajaran mendalam",
+          "en": "deep learning",
+          "note": ""
+        },
+        {
+          "ko": "대규모 언어 모델",
+          "id": "model bahasa besar",
+          "en": "large language model (LLM)",
+          "note": ""
+        },
+        {
+          "ko": "생성형 AI",
+          "id": "AI generatif",
+          "en": "generative AI",
+          "note": ""
+        },
+        {
+          "ko": "학습 데이터",
+          "id": "data pelatihan",
+          "en": "training data",
+          "note": ""
+        },
+        {
+          "ko": "미세 조정",
+          "id": "penyetelan halus / fine-tuning",
+          "en": "fine-tuning",
+          "note": ""
+        },
+        {
+          "ko": "추론",
+          "id": "inferensi",
+          "en": "inference",
+          "note": "model serving, not logical reasoning"
+        },
+        {
+          "ko": "프롬프트",
+          "id": "prompt",
+          "en": "prompt",
+          "note": ""
+        },
+        {
+          "ko": "토큰",
+          "id": "token",
+          "en": "token",
+          "note": ""
+        },
+        {
+          "ko": "환각",
+          "id": "halusinasi",
+          "en": "hallucination",
+          "note": "AI producing false information"
+        },
+        {
+          "ko": "파라미터",
+          "id": "parameter",
+          "en": "parameter",
+          "note": ""
+        },
+        {
+          "ko": "신경망",
+          "id": "jaringan saraf",
+          "en": "neural network",
+          "note": ""
+        },
+        {
+          "ko": "임베딩",
+          "id": "embedding",
+          "en": "embedding",
+          "note": ""
+        },
+        {
+          "ko": "검색 증강 생성",
+          "id": "generasi berbasis pengambilan (RAG)",
+          "en": "retrieval-augmented generation (RAG)",
+          "note": ""
+        },
+        {
+          "ko": "에이전트",
+          "id": "agen",
+          "en": "agent",
+          "note": ""
+        },
+        {
+          "ko": "컴퓨터 비전",
+          "id": "visi komputer",
+          "en": "computer vision",
+          "note": ""
+        },
+        {
+          "ko": "자연어 처리",
+          "id": "pemrosesan bahasa alami",
+          "en": "natural language processing (NLP)",
+          "note": ""
+        },
+        {
+          "ko": "GPU",
+          "id": "GPU",
+          "en": "GPU",
+          "note": ""
+        },
+        {
+          "ko": "AI 윤리",
+          "id": "etika AI",
+          "en": "AI ethics",
+          "note": ""
+        }
+      ]
+    },
+    "trade": {
+      "name": {
+        "ko": "무역",
+        "id": "Perdagangan",
+        "en": "International Trade"
+      },
+      "terms": [
+        {
+          "ko": "수출",
+          "id": "ekspor",
+          "en": "export",
+          "note": ""
+        },
+        {
+          "ko": "수입",
+          "id": "impor",
+          "en": "import",
+          "note": ""
+        },
+        {
+          "ko": "신용장",
+          "id": "letter of credit (L/C)",
+          "en": "letter of credit (L/C)",
+          "note": ""
+        },
+        {
+          "ko": "선하증권",
+          "id": "konosemen / bill of lading",
+          "en": "bill of lading (B/L)",
+          "note": ""
+        },
+        {
+          "ko": "원산지 증명서",
+          "id": "surat keterangan asal (SKA)",
+          "en": "certificate of origin (C/O)",
+          "note": ""
+        },
+        {
+          "ko": "관세",
+          "id": "bea masuk / tarif",
+          "en": "tariff / customs duty",
+          "note": ""
+        },
+        {
+          "ko": "통관",
+          "id": "kepabeanan / customs clearance",
+          "en": "customs clearance",
+          "note": ""
+        },
+        {
+          "ko": "본선인도조건",
+          "id": "FOB (Free On Board)",
+          "en": "FOB (Free On Board)",
+          "note": "Incoterms"
+        },
+        {
+          "ko": "운임보험료포함조건",
+          "id": "CIF (Cost, Insurance and Freight)",
+          "en": "CIF (Cost, Insurance and Freight)",
+          "note": "Incoterms"
+        },
+        {
+          "ko": "견적서",
+          "id": "penawaran harga / quotation",
+          "en": "quotation",
+          "note": ""
+        },
+        {
+          "ko": "발주서",
+          "id": "pesanan pembelian (PO)",
+          "en": "purchase order (PO)",
+          "note": ""
+        },
+        {
+          "ko": "상업송장",
+          "id": "faktur komersial",
+          "en": "commercial invoice",
+          "note": ""
+        },
+        {
+          "ko": "포장명세서",
+          "id": "daftar kemasan",
+          "en": "packing list",
+          "note": ""
+        },
+        {
+          "ko": "최소 주문 수량",
+          "id": "jumlah pesanan minimum (MOQ)",
+          "en": "minimum order quantity (MOQ)",
+          "note": ""
+        },
+        {
+          "ko": "납기",
+          "id": "tenggat pengiriman",
+          "en": "delivery date / lead time",
+          "note": ""
+        },
+        {
+          "ko": "선적",
+          "id": "pengapalan",
+          "en": "shipment",
+          "note": ""
+        },
+        {
+          "ko": "자유무역협정",
+          "id": "perjanjian perdagangan bebas",
+          "en": "free trade agreement (FTA)",
+          "note": "Korea-Indonesia CEPA also relevant"
+        },
+        {
+          "ko": "포괄적 경제동반자협정",
+          "id": "IK-CEPA",
+          "en": "Comprehensive Economic Partnership Agreement (CEPA)",
+          "note": ""
+        },
+        {
+          "ko": "독점 대리점",
+          "id": "distributor eksklusif",
+          "en": "exclusive distributor",
+          "note": ""
+        },
+        {
+          "ko": "계약서",
+          "id": "kontrak / perjanjian",
+          "en": "contract / agreement",
+          "note": ""
+        }
+      ]
+    },
+    "concert": {
+      "name": {
+        "ko": "콘서트·공연",
+        "id": "Konser & Pertunjukan",
+        "en": "Concerts & Live Shows"
+      },
+      "terms": [
+        {
+          "ko": "공연",
+          "id": "pertunjukan / konser",
+          "en": "performance / concert",
+          "note": ""
+        },
+        {
+          "ko": "리허설",
+          "id": "gladi resik",
+          "en": "rehearsal",
+          "note": ""
+        },
+        {
+          "ko": "사운드 체크",
+          "id": "cek suara",
+          "en": "sound check",
+          "note": ""
+        },
+        {
+          "ko": "무대 감독",
+          "id": "manajer panggung",
+          "en": "stage manager",
+          "note": ""
+        },
+        {
+          "ko": "세트리스트",
+          "id": "daftar lagu",
+          "en": "setlist",
+          "note": ""
+        },
+        {
+          "ko": "앙코르",
+          "id": "encore",
+          "en": "encore",
+          "note": ""
+        },
+        {
+          "ko": "팬미팅",
+          "id": "fan meeting",
+          "en": "fan meeting",
+          "note": ""
+        },
+        {
+          "ko": "응원봉",
+          "id": "lightstick",
+          "en": "lightstick",
+          "note": ""
+        },
+        {
+          "ko": "떼창",
+          "id": "nyanyi bersama penonton",
+          "en": "fan sing-along",
+          "note": ""
+        },
+        {
+          "ko": "매진",
+          "id": "tiket habis terjual",
+          "en": "sold out",
+          "note": ""
+        },
+        {
+          "ko": "스탠딩석",
+          "id": "area berdiri",
+          "en": "standing area",
+          "note": ""
+        },
+        {
+          "ko": "지정석",
+          "id": "kursi bernomor",
+          "en": "reserved seating",
+          "note": ""
+        },
+        {
+          "ko": "입장 대기열",
+          "id": "antrean masuk",
+          "en": "entry queue",
+          "note": ""
+        },
+        {
+          "ko": "굿즈",
+          "id": "merchandise / merch",
+          "en": "merchandise (merch)",
+          "note": ""
+        },
+        {
+          "ko": "인이어 모니터",
+          "id": "in-ear monitor",
+          "en": "in-ear monitor (IEM)",
+          "note": ""
+        },
+        {
+          "ko": "음향 엔지니어",
+          "id": "teknisi suara",
+          "en": "sound engineer",
+          "note": ""
+        },
+        {
+          "ko": "조명 감독",
+          "id": "penata cahaya",
+          "en": "lighting director",
+          "note": ""
+        },
+        {
+          "ko": "백스테이지",
+          "id": "belakang panggung",
+          "en": "backstage",
+          "note": ""
+        },
+        {
+          "ko": "하이터치회",
+          "id": "acara hi-touch",
+          "en": "hi-touch event",
+          "note": "K-pop fan event"
+        },
+        {
+          "ko": "안전 요원",
+          "id": "petugas keamanan",
+          "en": "security staff",
+          "note": ""
+        }
+      ]
+    }
+  }
+}
