@@ -72,8 +72,18 @@ class Session:
 
 class Interpreter:
     def __init__(self, client: anthropic.AsyncAnthropic | None = None) -> None:
-        # Reads ANTHROPIC_API_KEY (or another configured credential) from the environment.
-        self.client = client or anthropic.AsyncAnthropic()
+        if client is None:
+            # INTERPRETER_ANTHROPIC_API_KEY is a fallback for hosts that reserve or strip
+            # ANTHROPIC_API_KEY (e.g. Claude Code cloud sessions). The base URL is pinned so
+            # a host-level ANTHROPIC_BASE_URL meant for another tool is not picked up.
+            client = anthropic.AsyncAnthropic(
+                api_key=os.environ.get("ANTHROPIC_API_KEY")
+                or os.environ.get("INTERPRETER_ANTHROPIC_API_KEY"),
+                base_url=os.environ.get(
+                    "INTERPRETER_ANTHROPIC_BASE_URL", "https://api.anthropic.com"
+                ),
+            )
+        self.client = client
 
     @staticmethod
     def build_user_message(

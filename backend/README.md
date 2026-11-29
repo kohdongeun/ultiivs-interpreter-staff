@@ -42,6 +42,8 @@ The system prompt contains the interpreter instructions and the full glossary fo
 | Variable | Default | Meaning |
 |---|---|---|
 | `ANTHROPIC_API_KEY` | (none) | Claude API key |
+| `INTERPRETER_ANTHROPIC_API_KEY` | (none) | Used when `ANTHROPIC_API_KEY` is unset (e.g. Claude Code cloud sessions, which strip that name) |
+| `INTERPRETER_ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Claude API endpoint; `ANTHROPIC_BASE_URL` is deliberately ignored |
 | `INTERPRETER_MODEL` | `claude-opus-5-5` | Claude model |
 | `INTERPRETER_EFFORT` | `low` | `low`/`medium`/`high` (higher is slower and more thorough) |
 | `HTTPS_PROXY` | (none) | Passed to edge-tts, which ignores proxy variables on its own |

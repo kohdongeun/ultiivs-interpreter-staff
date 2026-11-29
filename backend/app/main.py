@@ -122,7 +122,7 @@ async def interpret(body: InterpretRequest) -> dict:
     except InterpretationRefused as exc:
         raise HTTPException(422, f"Interpretation declined: {exc}") from exc
     except MissingCredentials as exc:
-        raise HTTPException(503, "ANTHROPIC_API_KEY is not set on the server") from exc
+        raise HTTPException(503, "Neither ANTHROPIC_API_KEY nor INTERPRETER_ANTHROPIC_API_KEY is set on the server") from exc
     except anthropic.AuthenticationError as exc:
         raise HTTPException(503, "Claude API credentials are missing or invalid") from exc
     except anthropic.RateLimitError as exc:
