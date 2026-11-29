@@ -4,7 +4,7 @@ import os
 
 import edge_tts
 
-from .voices import voice_for
+from .voices import prosody_for, voice_for
 
 
 def _proxy() -> str | None:
@@ -13,7 +13,15 @@ def _proxy() -> str | None:
 
 
 def communicate(text: str, character: str, language: str) -> edge_tts.Communicate:
-    return edge_tts.Communicate(text, voice_for(character, language), proxy=_proxy())
+    prosody = prosody_for(character)
+    return edge_tts.Communicate(
+        text,
+        voice_for(character, language),
+        rate=prosody.rate,
+        volume=prosody.volume,
+        pitch=prosody.pitch,
+        proxy=_proxy(),
+    )
 
 
 async def synthesize(text: str, character: str, language: str) -> bytes:

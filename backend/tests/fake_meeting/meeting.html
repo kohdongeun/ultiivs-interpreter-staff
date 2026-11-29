@@ -1,0 +1,52 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Fake meeting</title>
+<video id="self" autoplay muted playsinline width="320"></video>
+<script>
+// Simulates a WebRTC meeting for the end-to-end test:
+// - takes the bot's camera/mic like a meeting app would (getUserMedia),
+// - sends a remote participant's voice to the bot over a WebRTC connection,
+// - ALSO feeds the bot's own voice back into that connection, the worst-case
+//   echo a real participant's speakers could cause. The bridge must not
+//   transcribe it.
+const report = (data) => fetch("/report", { method: "POST", body: JSON.stringify(data) });
+
+async function main() {
+  const local = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+  document.getElementById("self").srcObject = new MediaStream(local.getVideoTracks());
+
+  const ac = new AudioContext();
+  const remoteMix = ac.createMediaStreamDestination();
+  ac.createMediaStreamSource(new MediaStream(local.getAudioTracks())).connect(remoteMix); // echo path
+  const speaker = new Audio("speaker.mp3");
+  ac.createMediaElementSource(speaker).connect(remoteMix);
+
+  const pc1 = new RTCPeerConnection(), pc2 = new RTCPeerConnection();
+  pc1.onicecandidate = (e) => e.candidate && pc2.addIceCandidate(e.candidate);
+  pc2.onicecandidate = (e) => e.candidate && pc1.addIceCandidate(e.candidate);
+  pc2.ontrack = (e) => { const a = new Audio(); a.srcObject = e.streams[0]; a.play().catch(() => {}); };
+  pc1.addTrack(remoteMix.stream.getAudioTracks()[0], remoteMix.stream);
+  await pc1.setLocalDescription(await pc1.createOffer());
+  await pc2.setRemoteDescription(pc1.localDescription);
+  await pc2.setLocalDescription(await pc2.createAnswer());
+  await pc1.setRemoteDescription(pc2.localDescription);
+
+  // Wait until the bot has finished both greetings, then the participant speaks.
+  let transitions = 0, wasSpeaking = false, started = false;
+  setInterval(async () => {
+    const s = window.__interpBridge.stats();
+    if (s.speaking && !wasSpeaking) transitions++;
+    wasSpeaking = !!s.speaking;
+    if (!started && transitions >= 2 && !s.speaking) {
+      started = true;
+      await new Promise((r) => setTimeout(r, 1500));
+      ac.resume();
+      speaker.play();
+      report({ event: "speaker_started" });
+    }
+    report({ event: "stats", ...s, greetings: transitions, videoTracks: local.getVideoTracks().length,
+             audioTracks: local.getAudioTracks().length });
+  }, 500);
+}
+main().catch((e) => report({ event: "error", message: String(e) }));
+</script>

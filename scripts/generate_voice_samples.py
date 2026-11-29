@@ -3,7 +3,7 @@
 Usage:
     python scripts/generate_voice_samples.py
 
-Writes assets/voices/{male,female}_{ko,id,en}.mp3.
+Writes assets/samples/{male,female}_{ko,id,en}.mp3.
 """
 
 import asyncio
@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app.tts import communicate  # noqa: E402
 
-OUT_DIR = ROOT / "assets" / "voices"
+OUT_DIR = ROOT / "assets" / "samples"
 
 SAMPLES = {
     "male": {
