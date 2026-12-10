@@ -51,6 +51,10 @@ class UtteranceSegmenter:
     def in_speech(self) -> bool:
         return self._in_speech
 
+    @property
+    def suspended(self) -> bool:
+        return self._suspended
+
     def suspend(self) -> None:
         """Drop input (and any partial utterance) until resume()."""
         self._suspended = True

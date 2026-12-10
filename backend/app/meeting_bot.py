@@ -93,8 +93,17 @@ ZOOM_NAME = ["#input-for-name", 'input[aria-label*="name" i]', 'input[placeholde
 ZOOM_PASSCODE = ["#input-for-pwd", 'input[type="password"]']
 ZOOM_JOIN = ['button.preview-join-button', 'button:has-text("Join")', 'button:has-text("참가")', 'button:has-text("Bergabung")']
 ZOOM_IN_CALL = ['button[aria-label*="Leave" i]', 'button:has-text("Leave")', 'button:has-text("나가기")']
-ZOOM_AUDIO = ['button:has-text("Join Audio by Computer")', 'button:has-text("Join audio")', 'button:has-text("컴퓨터 오디오로 참가")']
-ZOOM_VIDEO_ON = ['button[aria-label*="start my video" i]', 'button:has-text("Start Video")']
+# The bot's Chrome runs with an English UI (see launch), but keep localized labels as a fallback.
+ZOOM_AUDIO = [
+    'button:has-text("Join Audio by Computer")', 'button:has-text("Join with Computer Audio")',
+    'button:has-text("Join audio")', 'button[aria-label*="join audio" i]',
+    'button:has-text("컴퓨터 오디오로 참가")', 'button:has-text("컴퓨터 오디오")', 'button:has-text("오디오 참가")',
+    'button:has-text("Gabung dengan Audio Komputer")', 'button:has-text("Gabung Audio")',
+]
+ZOOM_VIDEO_ON = [
+    'button[aria-label*="start my video" i]', 'button[aria-label*="start video" i]', 'button:has-text("Start Video")',
+    'button:has-text("비디오 시작")', 'button:has-text("Mulai Video")',
+]
 
 
 class MeetingBot:
@@ -133,11 +142,13 @@ class MeetingBot:
             channel=config.CHROME_CHANNEL,
             viewport={"width": 1280, "height": 800},
             permissions=["microphone", "camera"],
+            locale="en-US",  # English meeting UI, so the join/audio button labels are predictable
             ignore_default_args=["--enable-automation", "--mute-audio"],
             args=[
                 "--use-fake-ui-for-media-stream",  # auto-accept camera/mic prompts
                 "--autoplay-policy=no-user-gesture-required",
                 "--disable-blink-features=AutomationControlled",
+                "--lang=en-US",
             ],
         )
         config_js = f"window.__INTERP_BRIDGE_CONFIG__ = {json.dumps({'url': self.bridge_url()})};"
@@ -186,9 +197,21 @@ class MeetingBot:
             raise JoinError("Could not find the Zoom join button")
         await self.on_status("waiting", "Waiting for the host to admit the interpreter")
         await self._wait_admitted(page, ZOOM_IN_CALL)
-        await _click_first(page, ZOOM_AUDIO, timeout=5000)
+        # "Join Audio" can be a two-step menu (button, then "by Computer"): try a few rounds.
+        for _ in range(3):
+            if not await _click_first(page, ZOOM_AUDIO, timeout=1500):
+                break
+            await asyncio.sleep(1.0)
         await _click_first(page, ZOOM_VIDEO_ON, timeout=3000)
         await self.on_status("joined", "Joined Zoom")
+
+    async def ensure_audio(self) -> None:
+        """Zoom sometimes shows "Join Audio" late or drops computer audio: join it again."""
+        if self.page is None or self.platform != "zoom":
+            return
+        if await _visible(self.page, ZOOM_AUDIO):
+            if await _click_first(self.page, ZOOM_AUDIO, timeout=1000):
+                await self.on_status("audio", "Joined computer audio")
 
     async def leave(self) -> None:
         page = self.page

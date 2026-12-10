@@ -50,6 +50,9 @@
   .msg.heard { border-style: dashed; opacity: .8; }
   .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
          background: #0b1222; border: 1px solid var(--line); margin-right: 6px; }
+  .hear { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .meter { flex: 1; height: 6px; border-radius: 3px; background: #0b1222; overflow: hidden; min-width: 60px; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .3s; }
   .bar { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 14px; border-top: 1px solid var(--line); }
   .err { color: #fecaca; background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.4);
          border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; display: none; white-space: pre-wrap; }
@@ -123,6 +126,7 @@
     <div class="card">
       <div class="status"><span class="dot" id="dot"></span><span id="stText">연결 중…</span></div>
       <div class="muted" id="stDetail"></div>
+      <div class="hear" id="hear" style="display:none"><span class="dot" id="hearDot"></span><span id="hearText"></span><span class="meter"><i id="hearBar"></i></span></div>
     </div>
     <div class="feed" id="feed"></div>
     <div class="bar">
@@ -278,9 +282,28 @@ function setStatus(s) {
   $("stText").textContent = label + (s.utterances ? ` · ${s.utterances}건 통역` : "");
   $("stDetail").textContent = s.error || s.detail || "";
   const live = s.status === "live";
+  if (!live) $("hear").style.display = "none";
   $("nowBtn").disabled = !live;
   $("endBtn").disabled = ["ending", "ended", "failed"].includes(s.status);
   if (s.status === "failed" && meeting) { meeting.done = true; store.set("meeting", meeting); }
+}
+
+let silentReports = 0;
+function showHearing(a) {
+  $("hear").style.display = "flex";
+  // -60 dB (silence) .. -10 dB (loud speech) -> 0..100 %
+  const pct = a.level_db == null ? 0 : Math.max(0, Math.min(100, ((a.level_db + 60) / 50) * 100));
+  $("hearBar").style.width = pct + "%";
+  const audible = a.receiving && a.level_db != null && a.level_db > -55;
+  silentReports = audible || a.speaking ? 0 : silentReports + 1;
+  let text, cls;
+  if (a.speaking) { text = "통역사가 말하는 중"; cls = "live"; }
+  else if (!a.receiving || !a.sources) { text = "회의 소리가 들어오지 않습니다"; cls = "bad"; }
+  else if (audible) { text = "회의 소리 듣는 중"; cls = "live"; }
+  else { text = "조용함 (대기 중)"; cls = silentReports >= 10 ? "wait" : ""; }
+  if (!a.speaking && silentReports >= 10) text += " — 30초 넘게 소리가 없습니다. Zoom에서 통역사의 오디오 연결을 확인하세요";
+  $("hearText").textContent = "🎧 " + text;
+  $("hearDot").className = "dot " + cls;
 }
 
 function addEntry(e) {
@@ -313,6 +336,7 @@ function connectEvents() {
     let ev; try { ev = JSON.parse(m.data); } catch { return; }
     if (ev.type === "status") setStatus(ev);
     else if (ev.type === "heard") addHeard(ev);
+    else if (ev.type === "audio") showHearing(ev);
     else if (ev.type === "transcript") addEntry(ev);
     else if (ev.type === "error") showErr(ev.message);
     else if (ev.type === "minutes") gotMinutes(ev.minutes);

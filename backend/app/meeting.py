@@ -131,6 +131,9 @@ class MeetingSession:
         self._clips: dict[int, Clip] = {}
         self._next_clip = 1
         self._speak_lock = asyncio.Lock()
+        self._heard_samples = 0  # PCM received from the meeting since the last report
+        self._heard_peak = 0.0
+        self._audio_sources = 0
         self._subscribers: list[asyncio.Queue] = []
         self._tasks: list[asyncio.Task] = []
         self._worker_task: asyncio.Task | None = None
@@ -172,6 +175,7 @@ class MeetingSession:
             self._tasks.append(asyncio.create_task(self._video_loop()))
             self._worker_task = asyncio.create_task(self._worker())
             self._tasks.append(self._worker_task)
+            self._tasks.append(asyncio.create_task(self._listen_monitor()))
             for lang in self.request.languages:
                 await self.speak(GREETINGS[lang], lang)
         except Exception as exc:
@@ -179,6 +183,13 @@ class MeetingSession:
             log.exception("Join failed")
             self.error = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
             await self._set_status("failed", f"Join failed: {self.error}")
+            # Do not leave a silent bot sitting in the meeting.
+            for task in self._tasks:
+                task.cancel()
+            try:
+                await self.bot.leave()
+            except Exception:
+                log.exception("Leaving after a failed join")
 
     async def end(self) -> dict:
         """Leave the meeting, write bilingual minutes, save them and notify the app."""
@@ -263,7 +274,10 @@ class MeetingSession:
 
     # ---- media bridge ----------------------------------------------------------
     async def attach_bridge(self, ws) -> None:
-        self.bridge = ws
+        # Every frame of the meeting page runs the bridge; the top frame (sent in "hello")
+        # is the one whose camera/mic the meeting uses, so it receives video and speech.
+        if self.bridge is None:
+            self.bridge = ws
         self.bridge_ready.set()
 
     def detach_bridge(self, ws) -> None:
@@ -275,12 +289,20 @@ class MeetingSession:
         if not data or data[0] != MSG_PCM or self.status != "live":
             return
         pcm = np.frombuffer(data[1:], dtype=np.int16).astype(np.float32) / 32768.0
+        if pcm.size:
+            self._heard_samples += pcm.size
+            self._heard_peak = max(self._heard_peak, float(np.sqrt(np.mean(pcm * pcm))))
         for utterance in self.segmenter.feed(pcm):
             await self._utterances.put(utterance)
 
-    async def on_bridge_text(self, message: str) -> None:
+    async def on_bridge_text(self, message: str, ws=None) -> None:
         msg = json.loads(message)
         kind = msg.get("type")
+        if kind == "hello":
+            log.info("Bridge connected from %s (top=%s)", msg.get("href"), msg.get("top"))
+            if msg.get("top") and ws is not None:
+                self.bridge = ws
+            return
         if kind == "playback_started" and msg.get("id") in self._clips:
             self.avatar.start_clip(self._clips[msg["id"]])
         elif kind == "playback_ended":
@@ -288,7 +310,26 @@ class MeetingSession:
             if event:
                 event.set()
         elif kind == "log":
-            self.detail = msg.get("message", "")
+            text = msg.get("message", "")
+            log.info("bridge: %s", text)
+            if text.startswith("capturing audio track"):
+                self._audio_sources += 1
+
+    async def _listen_monitor(self) -> None:
+        """Report to the app whether meeting audio is reaching us, and keep the bot's audio joined."""
+        while True:
+            await asyncio.sleep(3.0)
+            receiving = self._heard_samples > 0
+            level_db = round(20 * np.log10(self._heard_peak), 1) if self._heard_peak > 0 else None
+            await self._emit({
+                "type": "audio", "receiving": receiving, "level_db": level_db,
+                "sources": self._audio_sources, "speaking": self.segmenter.suspended,
+            })
+            self._heard_samples, self._heard_peak = 0, 0.0
+            try:
+                await self.bot.ensure_audio()
+            except Exception:
+                log.exception("ensure_audio")
 
     async def manual_interpret(self) -> bool:
         """App's manual signal: interpret what has been said so far right now."""

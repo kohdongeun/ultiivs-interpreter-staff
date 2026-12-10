@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import subprocess
+import io
 from dataclasses import dataclass
 
 import numpy as np
@@ -11,19 +11,24 @@ SAMPLE_RATE = 24000  # edge-tts output rate
 
 
 def decode_to_pcm(audio: bytes, sample_rate: int = SAMPLE_RATE) -> np.ndarray:
-    """Decode MP3 (or any ffmpeg-readable) bytes to mono float32 in [-1, 1]."""
-    proc = subprocess.run(
-        [
-            "ffmpeg", "-hide_banner", "-loglevel", "error",
-            "-i", "pipe:0",
-            "-f", "s16le", "-ac", "1", "-ar", str(sample_rate),
-            "pipe:1",
-        ],
-        input=audio,
-        capture_output=True,
-        check=True,
-    )
-    return np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+    """Decode MP3 (or any FFmpeg-readable) bytes to mono float32 in [-1, 1].
+
+    Uses PyAV (FFmpeg libraries bundled in its wheel, already a faster-whisper dependency), so no
+    ffmpeg executable is needed: the Windows desktop program has none.
+    """
+    import av
+
+    chunks = []
+    with av.open(io.BytesIO(audio)) as container:
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=sample_rate)
+        for frame in container.decode(audio=0):
+            for out in resampler.resample(frame):
+                chunks.append(out.to_ndarray().reshape(-1))
+        for out in resampler.resample(None):  # flush
+            chunks.append(out.to_ndarray().reshape(-1))
+    if not chunks:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(chunks).astype(np.float32) / 32768.0
 
 
 @dataclass

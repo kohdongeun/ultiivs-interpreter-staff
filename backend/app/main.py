@@ -199,7 +199,7 @@ async def bridge(ws: WebSocket, meeting_id: str) -> None:
             if message.get("bytes") is not None:
                 await meeting.on_bridge_binary(message["bytes"])
             elif message.get("text") is not None:
-                await meeting.on_bridge_text(message["text"])
+                await meeting.on_bridge_text(message["text"], ws)
     except WebSocketDisconnect:
         pass
     finally:

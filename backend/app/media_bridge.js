@@ -183,7 +183,7 @@
     if (!CONFIG.url) return;
     ws = new WebSocket(CONFIG.url);
     ws.binaryType = "arraybuffer";
-    ws.onopen = () => send({ type: "hello", href: location.href, sampleRate: ctx.sampleRate });
+    ws.onopen = () => send({ type: "hello", href: location.href, top: window.top === window, sampleRate: ctx.sampleRate });
     ws.onmessage = (ev) => {
       if (typeof ev.data === "string") {
         const msg = JSON.parse(ev.data);

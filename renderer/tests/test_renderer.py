@@ -1,4 +1,4 @@
-"""Renderer tests. Need ffmpeg and the sample MP3s in assets/samples/."""
+"""Renderer tests. Need the sample MP3s in assets/samples/."""
 
 import time
 from pathlib import Path
