@@ -58,6 +58,7 @@ def prepare_environment(port: int) -> Path:
     (data / "logs").mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("INTERPRETER_DATA_DIR", str(data))
     os.environ.setdefault("HF_HOME", str(data / "models"))  # Whisper model cache
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
     os.environ.setdefault("INTERPRETER_UI_DIR", str(BUNDLE / "ui"))
     os.environ["BRIDGE_BASE_URL"] = f"ws://127.0.0.1:{port}"
     channel = find_browser_channel()
@@ -229,7 +230,10 @@ def selftest(port: int) -> int:
                 return json.loads(r.read())
 
         mid = call("POST", "/api/meetings", {
-            "meeting_url": f"http://127.0.0.1:{port}/app/?selftest", "languages": ["ko", "id"], "character": "female",
+            # An external https site, like a real meeting: the page must reach this program
+            # without a network connection to 127.0.0.1 (Chrome blocks those from public sites).
+            "meeting_url": os.environ.get("ULTIIVS_SELFTEST_JOIN_URL", "https://example.com/"),
+            "languages": ["ko", "id"], "character": "female",
         })["meeting_id"]
         deadline = time.time() + 600
         while time.time() < deadline:

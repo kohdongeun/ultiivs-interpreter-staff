@@ -10,6 +10,7 @@ Pipeline per utterance (strictly sequential, as consecutive interpretation is):
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import struct
 import sys
@@ -32,6 +33,24 @@ from .stt import Transcriber
 from .tts import synthesize
 
 log = logging.getLogger(__name__)
+
+
+class PageBridge:
+    """Server -> page side of the binding transport, with the WebSocket's send API."""
+
+    def __init__(self, frame) -> None:
+        self.frame = frame
+
+    async def _deliver(self, kind: str, data: str) -> None:
+        await self.frame.evaluate(
+            "([k, d]) => window.__interpBridge && window.__interpBridge.receive(k, d)", [kind, data]
+        )
+
+    async def send_bytes(self, data: bytes) -> None:
+        await self._deliver("bin", base64.b64encode(data).decode("ascii"))
+
+    async def send_text(self, text: str) -> None:
+        await self._deliver("text", text)
 
 sys.path.insert(0, str(config.REPO_ROOT))
 from renderer.audio import Clip, make_clip  # noqa: E402
@@ -144,6 +163,9 @@ class MeetingSession:
         self.bot = factory(
             self.id, request.meeting_url, request.display_name, self._on_bot_status, request.passcode
         )
+        if hasattr(self.bot, "on_bridge"):
+            self.bot.on_bridge = self._on_page_bridge
+        self._page_bridges: dict[Any, PageBridge] = {}
 
     # ---- lifecycle -------------------------------------------------------------
     def summary(self) -> dict:
@@ -273,6 +295,18 @@ class MeetingSession:
             await self._set_status(status, detail)
 
     # ---- media bridge ----------------------------------------------------------
+    async def _on_page_bridge(self, frame, kind: str, payload: str) -> None:
+        """Bridge messages arriving through the Playwright binding (no WebSocket involved)."""
+        bridge = self._page_bridges.get(frame)
+        if bridge is None:
+            bridge = self._page_bridges[frame] = PageBridge(frame)
+        if kind == "bin":
+            await self.on_bridge_binary(base64.b64decode(payload))
+            return
+        if json.loads(payload).get("type") == "hello":
+            await self.attach_bridge(bridge)
+        await self.on_bridge_text(payload, bridge)
+
     async def attach_bridge(self, ws) -> None:
         # Every frame of the meeting page runs the bridge; the top frame (sent in "hello")
         # is the one whose camera/mic the meeting uses, so it receives video and speech.
@@ -299,7 +333,7 @@ class MeetingSession:
         msg = json.loads(message)
         kind = msg.get("type")
         if kind == "hello":
-            log.info("Bridge connected from %s (top=%s)", msg.get("href"), msg.get("top"))
+            log.info("Bridge connected from %s (top=%s, transport=%s)", msg.get("href"), msg.get("top"), msg.get("transport"))
             if msg.get("top") and ws is not None:
                 self.bridge = ws
             return

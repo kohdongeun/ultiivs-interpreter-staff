@@ -8,7 +8,11 @@
 //   it to the server for speech recognition.
 // - While the interpreter is speaking, capture is paused (echo prevention).
 //
-// Wire protocol on ws(s)://<server>/bridge/<meeting_id>:
+// Transport: preferably a Playwright binding (window.__interpBridgeSend) straight to the bot
+// process — no network, so Chrome's local-network-access rules and the meeting site's CSP cannot
+// block it; the server answers through __interpBridge.receive(). Without the binding (page opened
+// outside the bot) it falls back to a WebSocket. Binary payloads travel base64-encoded over the binding.
+// Messages (same on both transports; the WebSocket form is ws(s)://<server>/bridge/<meeting_id>):
 //   server -> page  binary: [0x01][JPEG]                 avatar video frame
 //                   binary: [0x02][uint32 clip id][MP3]   speech to play
 //                   text:   {"type":"capture","enabled":bool}
@@ -93,7 +97,7 @@
   const processor = ctx.createScriptProcessor(4096, 1, 1);
   processor.onaudioprocess = (ev) => {
     const input = ev.inputBuffer.getChannelData(0);
-    if (!captureEnabled || speaking > 0 || !ws || ws.readyState !== 1) { pcmCarry = []; return; }
+    if (!captureEnabled || speaking > 0 || !connected()) { pcmCarry = []; return; }
     const ratio = ctx.sampleRate / TARGET_RATE;
     const out = new Int16Array(Math.floor(input.length / ratio));
     for (let i = 0; i < out.length; i++) {
@@ -104,7 +108,7 @@
     }
     const msg = new Uint8Array(1 + out.byteLength);
     msg[0] = 0x10; msg.set(new Uint8Array(out.buffer), 1);
-    ws.send(msg);
+    sendBinary(msg);
   };
   OriginalConnect.call(mixer, processor);
   // A ScriptProcessor only runs when connected to an output; route it to a muted gain.
@@ -176,27 +180,56 @@
 
   // ---- Server connection -----------------------------------------------------
   let ws = null;
-  function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
+  let bindingReady = false;
+  const hasBinding = () => typeof window.__interpBridgeSend === "function";
+  const connected = () => bindingReady || (ws !== null && ws.readyState === 1);
+
+  function b64encode(u8) {
+    let s = "";
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function b64decode(str) {
+    const s = atob(str), u8 = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+    return u8;
+  }
+  function send(obj) {
+    const text = JSON.stringify(obj);
+    if (bindingReady) window.__interpBridgeSend("text", text).catch(() => {});
+    else if (ws && ws.readyState === 1) ws.send(text);
+  }
+  function sendBinary(u8) {
+    if (bindingReady) window.__interpBridgeSend("bin", b64encode(u8)).catch(() => {});
+    else if (ws && ws.readyState === 1) ws.send(u8);
+  }
   function log(message) { console.log("[interp-bridge] " + message); send({ type: "log", message }); }
 
+  function handleText(text) {
+    const msg = JSON.parse(text);
+    if (msg.type === "capture") captureEnabled = !!msg.enabled;
+  }
+  function handleBinary(bytes) {
+    if (bytes[0] === 0x01) drawFrame(bytes.subarray(1));
+    else if (bytes[0] === 0x02) {
+      const id = new DataView(bytes.buffer, bytes.byteOffset + 1, 4).getUint32(0);
+      playClip(id, bytes.subarray(5));
+    }
+  }
+  const hello = () => send({
+    type: "hello", href: location.href, top: window.top === window, sampleRate: ctx.sampleRate,
+    transport: bindingReady ? "binding" : "websocket",
+  });
+
+  let attempts = 0;
   function connect() {
-    if (!CONFIG.url) return;
+    if (hasBinding()) { bindingReady = true; hello(); return; }
+    // The bot installs the binding before this script runs; give it a moment before falling back.
+    if (attempts++ < 10 || !CONFIG.url) { setTimeout(connect, 200); return; }
     ws = new WebSocket(CONFIG.url);
     ws.binaryType = "arraybuffer";
-    ws.onopen = () => send({ type: "hello", href: location.href, top: window.top === window, sampleRate: ctx.sampleRate });
-    ws.onmessage = (ev) => {
-      if (typeof ev.data === "string") {
-        const msg = JSON.parse(ev.data);
-        if (msg.type === "capture") captureEnabled = !!msg.enabled;
-        return;
-      }
-      const bytes = new Uint8Array(ev.data);
-      if (bytes[0] === 0x01) drawFrame(bytes.subarray(1));
-      else if (bytes[0] === 0x02) {
-        const id = new DataView(ev.data, 1, 4).getUint32(0);
-        playClip(id, bytes.subarray(5));
-      }
-    };
+    ws.onopen = hello;
+    ws.onmessage = (ev) => (typeof ev.data === "string" ? handleText(ev.data) : handleBinary(new Uint8Array(ev.data)));
     ws.onclose = () => setTimeout(connect, 1000);
   }
   connect();
@@ -208,7 +241,9 @@
   document.addEventListener("click", resume, true);
 
   window.__interpBridge = {
-    ctx, stats: () => ({ framesDrawn, speaking, captureEnabled, wsState: ws && ws.readyState, ctxState: ctx.state }),
+    // Server -> page over the binding transport.
+    receive: (kind, data) => (kind === "bin" ? handleBinary(b64decode(data)) : handleText(data)),
+    ctx, stats: () => ({ framesDrawn, speaking, captureEnabled, bindingReady, wsState: ws && ws.readyState, ctxState: ctx.state }),
     originalGetUserMedia: originalGUM,
   };
 })();

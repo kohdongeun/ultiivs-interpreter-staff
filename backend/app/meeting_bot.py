@@ -126,6 +126,12 @@ class MeetingBot:
         self._playwright = None
         self.context = None
         self.page = None
+        # Set by the meeting: receives (frame, kind, payload) from the page's media bridge.
+        self.on_bridge = None
+
+    async def _from_page(self, source, kind: str, payload: str) -> None:
+        if self.on_bridge is not None:
+            await self.on_bridge(source["frame"], kind, payload)
 
     def bridge_url(self) -> str:
         return f"{config.BRIDGE_BASE_URL.rstrip('/')}/bridge/{self.meeting_id}"
@@ -151,6 +157,8 @@ class MeetingBot:
                 "--lang=en-US",
             ],
         )
+        # Page -> bot channel that needs no network (see media_bridge.js).
+        await self.context.expose_binding("__interpBridgeSend", self._from_page)
         config_js = f"window.__INTERP_BRIDGE_CONFIG__ = {json.dumps({'url': self.bridge_url()})};"
         await self.context.add_init_script(config_js + "\n" + BRIDGE_JS)
         self.page = self.context.pages[0] if self.context.pages else await self.context.new_page()
