@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ULTIIVS 통역</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --line: #334155; --text: #e2e8f0; --muted: #94a3b8;
+    --accent: #38bdf8; --accent2: #0ea5e9; --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 system-ui, -apple-system, "Noto Sans KR", sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
+           padding: 12px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  header h1 { flex: 1; margin: 0; font-size: 17px; }
+  header button { background: none; border: 0; color: var(--muted); font-size: 22px; padding: 4px 8px; }
+  main { padding: 16px; max-width: 640px; margin: 0 auto; }
+  .screen { display: none; } .screen.on { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  label { display: block; color: var(--muted); font-size: 13px; margin: 12px 0 6px; }
+  label:first-child { margin-top: 0; }
+  input, textarea, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line);
+         background: #0b1222; color: var(--text); font: inherit; }
+  textarea { min-height: 96px; resize: vertical; }
+  .row { display: flex; gap: 10px; } .row > * { flex: 1; }
+  .btn { display: block; width: 100%; padding: 14px; margin-top: 12px; border: 0; border-radius: 12px;
+         background: var(--accent2); color: #fff; font: 600 16px/1 inherit; }
+  .btn:disabled { opacity: .5; }
+  .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+  .btn.danger { background: var(--bad); }
+  .btn.big { padding: 20px; font-size: 18px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { flex: 1; min-width: 80px; padding: 10px; text-align: center; border-radius: 10px; border: 1px solid var(--line);
+          background: #0b1222; color: var(--text); font: inherit; }
+  .chip.on { border-color: var(--accent); background: rgba(56,189,248,.15); color: var(--accent); font-weight: 600; }
+  .char { display: flex; gap: 10px; }
+  .char .chip { padding: 14px 8px; }
+  .status { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.live { background: var(--ok); box-shadow: 0 0 0 4px rgba(34,197,94,.2); }
+  .dot.wait { background: var(--warn); } .dot.bad { background: var(--bad); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .feed { display: flex; flex-direction: column; gap: 10px; }
+  .msg { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .msg .src { color: var(--muted); font-size: 14px; }
+  .msg .tgt { font-size: 17px; margin-top: 6px; }
+  .msg .meta { color: var(--muted); font-size: 11px; margin-top: 6px; }
+  .msg.heard { border-style: dashed; opacity: .8; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+         background: #0b1222; border: 1px solid var(--line); margin-right: 6px; }
+  .bar { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 14px; border-top: 1px solid var(--line); }
+  .err { color: #fecaca; background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.4);
+         border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; display: none; white-space: pre-wrap; }
+  h2 { font-size: 16px; margin: 0 0 8px; } h3 { font-size: 14px; color: var(--accent); margin: 16px 0 6px; }
+  .bi p { margin: 0 0 4px; } .bi p + p { color: var(--muted); }
+  ul.m { margin: 0; padding-left: 18px; } ul.m li { margin-bottom: 8px; }
+  .hist { padding: 12px; border-radius: 10px; border: 1px solid var(--line); margin-bottom: 8px; background: #0b1222; }
+</style>
+</head>
+<body>
+<header>
+  <button id="backBtn" style="visibility:hidden" onclick="onBack()">‹</button>
+  <h1 id="title">ULTIIVS 통역 스태프</h1>
+  <button onclick="show('settings')" title="설정">⚙</button>
+</header>
+<main>
+  <div class="err" id="err"></div>
+
+  <!-- 설정 -->
+  <section class="screen" id="settings">
+    <div class="card">
+      <label>통역 서버 주소</label>
+      <input id="server" placeholder="http://192.168.0.10:8000" inputmode="url" autocapitalize="off">
+      <label>API 토큰 (서버에 INTERPRETER_API_TOKEN을 설정한 경우)</label>
+      <input id="token" type="password" placeholder="비워두면 사용 안 함" autocapitalize="off">
+      <button class="btn" onclick="saveSettings()">저장하고 연결 확인</button>
+      <p class="muted" id="health"></p>
+    </div>
+    <p class="muted">휴대폰과 서버가 같은 네트워크에 있어야 합니다. 서버는 <code>uvicorn app.main:app --host 0.0.0.0 --port 8000</code>으로 실행하세요.</p>
+  </section>
+
+  <!-- 회의 참가 -->
+  <section class="screen" id="join">
+    <div class="card">
+      <label>회의 링크 (Zoom / Google Meet)</label>
+      <input id="url" placeholder="https://meet.google.com/abc-defg-hij" inputmode="url" autocapitalize="off">
+      <label>회의 암호 (Zoom, 선택)</label>
+      <input id="passcode" autocapitalize="off">
+      <label>통역 언어 (2개 선택)</label>
+      <div class="chips" id="langs">
+        <button class="chip on" data-v="ko">한국어</button>
+        <button class="chip on" data-v="id">Bahasa Indonesia</button>
+        <button class="chip" data-v="en">English</button>
+      </div>
+      <label>통역사 캐릭터</label>
+      <div class="chips char" id="chars">
+        <button class="chip on" data-v="female">👩 여성</button>
+        <button class="chip" data-v="male">👨 남성</button>
+      </div>
+      <label>회의 표시 이름</label>
+      <input id="display" placeholder="AI 통역사">
+      <label>회의 브리핑 (참석자, 안건, 고유명사 — 통역 정확도 향상)</label>
+      <textarea id="briefing" placeholder="예) PT Maju 구매팀 Budi Santoso 부장과 클라우드 이전 계약 협의. L/C 결제조건, 납기 논의."></textarea>
+      <button class="btn big" id="joinBtn" onclick="joinMeeting()">통역사 회의에 투입</button>
+    </div>
+    <h2>지난 회의록</h2>
+    <div id="history"><p class="muted">아직 없습니다.</p></div>
+  </section>
+
+  <!-- 진행 중 -->
+  <section class="screen" id="live">
+    <div class="card">
+      <div class="status"><span class="dot" id="dot"></span><span id="stText">연결 중…</span></div>
+      <div class="muted" id="stDetail"></div>
+    </div>
+    <div class="feed" id="feed"></div>
+    <div class="bar">
+      <div class="row">
+        <button class="btn" id="nowBtn" onclick="interpretNow()">🎙 지금 통역</button>
+        <button class="btn danger" id="endBtn" onclick="endMeeting()">회의 종료</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 회의록 -->
+  <section class="screen" id="minutes">
+    <div id="minutesBody"></div>
+    <div class="row">
+      <button class="btn" onclick="shareMinutes()">공유</button>
+      <button class="btn ghost" onclick="show('join')">새 회의</button>
+    </div>
+  </section>
+</main>
+
+<script>
+const LANG = { ko: "한국어", id: "Bahasa Indonesia", en: "English" };
+const SHORT = { ko: "KO", id: "ID", en: "EN" };
+const STATUS = {
+  starting: ["준비 중", "wait"], joining: ["회의 입장 중", "wait"], waiting_admission: ["호스트 승인 대기", "wait"],
+  live: ["통역 중", "live"], ending: ["회의록 작성 중", "wait"], ended: ["종료됨", ""], failed: ["실패", "bad"],
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+let cfg = store.get("cfg", { server: "", token: "" });
+let meeting = store.get("meeting", null);
+let ws = null, wsRetry = null, current = "join", lastMinutes = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function showErr(msg) { const e = $("err"); e.textContent = msg || ""; e.style.display = msg ? "block" : "none"; }
+
+function show(name) {
+  current = name;
+  document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === name));
+  $("backBtn").style.visibility = name === "settings" || name === "minutes" ? "visible" : "hidden";
+  $("title").textContent = { settings: "설정", join: "ULTIIVS 통역 스태프", live: "실시간 통역", minutes: "회의록" }[name];
+  if (name === "settings") { $("server").value = cfg.server; $("token").value = cfg.token; }
+  if (name === "join") renderHistory();
+  showErr("");
+  window.scrollTo(0, 0);
+}
+
+window.onBack = function () {
+  if (current === "settings") { show(meeting && !meeting.done ? "live" : (cfg.server ? "join" : "settings")); return true; }
+  if (current === "minutes") { show("join"); return true; }
+  return false;
+};
+
+async function api(path, opts = {}) {
+  if (!cfg.server) throw new Error("설정에서 서버 주소를 먼저 입력하세요.");
+  const headers = { "Content-Type": "application/json" };
+  if (cfg.token) headers.Authorization = "Bearer " + cfg.token;
+  let res;
+  try {
+    res = await fetch(cfg.server + path, { ...opts, headers });
+  } catch (e) {
+    throw new Error("서버에 연결할 수 없습니다: " + cfg.server + "\n(같은 네트워크인지, 서버가 0.0.0.0으로 실행 중인지 확인)");
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = body.detail;
+    throw new Error(`오류 ${res.status}: ` + (typeof d === "string" ? d : JSON.stringify(d ?? body)));
+  }
+  return body;
+}
+
+async function saveSettings() {
+  cfg.server = $("server").value.trim().replace(/\/+$/, "");
+  if (cfg.server && !/^https?:\/\//.test(cfg.server)) cfg.server = "http://" + cfg.server;
+  cfg.token = $("token").value.trim();
+  store.set("cfg", cfg);
+  $("health").textContent = "확인 중…";
+  try {
+    const h = await api("/health");
+    $("health").textContent = "✅ 연결됨" + (h.claude_api_key === false ? " (서버에 Claude API 키 없음)" : "");
+    setTimeout(() => show(meeting && !meeting.done ? "live" : "join"), 600);
+  } catch (e) { $("health").textContent = ""; showErr(e.message); }
+}
+
+function chipGroup(id, multi, max) {
+  $(id).addEventListener("click", (ev) => {
+    const b = ev.target.closest(".chip"); if (!b) return;
+    if (!multi) { $(id).querySelectorAll(".chip").forEach((c) => c.classList.toggle("on", c === b)); return; }
+    if (b.classList.contains("on")) { b.classList.remove("on"); return; }
+    const on = [...$(id).querySelectorAll(".chip.on")];
+    if (on.length >= max) on[0].classList.remove("on");
+    b.classList.add("on");
+  });
+}
+const picked = (id) => [...$(id).querySelectorAll(".chip.on")].map((c) => c.dataset.v);
+
+async function joinMeeting() {
+  showErr("");
+  const langs = picked("langs");
+  const url = $("url").value.trim();
+  if (!url) return showErr("회의 링크를 입력하세요.");
+  if (langs.length !== 2) return showErr("통역 언어를 정확히 2개 선택하세요.");
+  const body = { meeting_url: url, languages: langs, character: picked("chars")[0], briefing: $("briefing").value.trim() };
+  if ($("display").value.trim()) body.display_name = $("display").value.trim();
+  if ($("passcode").value.trim()) body.passcode = $("passcode").value.trim();
+  $("joinBtn").disabled = true;
+  try {
+    const s = await api("/api/meetings", { method: "POST", body: JSON.stringify(body) });
+    meeting = { id: s.meeting_id, languages: langs, url, startedAt: Date.now(), done: false };
+    store.set("meeting", meeting);
+    store.set("form", { url, langs, briefing: body.briefing, display: $("display").value, chars: body.character });
+    $("feed").innerHTML = "";
+    show("live");
+    setStatus(s);
+    connectEvents();
+  } catch (e) { showErr(e.message); }
+  finally { $("joinBtn").disabled = false; }
+}
+
+function setStatus(s) {
+  const [label, cls] = STATUS[s.status] || [s.status, ""];
+  $("dot").className = "dot " + cls;
+  $("stText").textContent = label + (s.utterances ? ` · ${s.utterances}건 통역` : "");
+  $("stDetail").textContent = s.error || s.detail || "";
+  const live = s.status === "live";
+  $("nowBtn").disabled = !live;
+  $("endBtn").disabled = ["ending", "ended", "failed"].includes(s.status);
+  if (s.status === "failed" && meeting) { meeting.done = true; store.set("meeting", meeting); }
+}
+
+function addEntry(e) {
+  document.querySelectorAll(".msg.heard").forEach((n) => n.remove());
+  const d = document.createElement("div");
+  d.className = "msg";
+  d.innerHTML = `<div class="src"><span class="tag">${SHORT[e.source_lang] || e.source_lang}</span>${esc(e.source_text)}</div>
+    <div class="tgt"><span class="tag">${SHORT[e.target_lang] || e.target_lang}</span>${esc(e.translation)}</div>
+    <div class="meta">${esc(e.time || "")}${e.latency_seconds ? " · " + e.latency_seconds + "초" : ""}</div>`;
+  $("feed").appendChild(d);
+  d.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+function addHeard(e) {
+  document.querySelectorAll(".msg.heard").forEach((n) => n.remove());
+  const d = document.createElement("div");
+  d.className = "msg heard";
+  d.innerHTML = `<div class="src"><span class="tag">${SHORT[e.language] || e.language}</span>${esc(e.text)}</div><div class="meta">통역 중…</div>`;
+  $("feed").appendChild(d);
+  d.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+function connectEvents() {
+  if (!meeting) return;
+  if (ws) { ws.onclose = null; ws.close(); }
+  clearTimeout(wsRetry);
+  const base = cfg.server.replace(/^http/, "ws");
+  ws = new WebSocket(`${base}/api/meetings/${meeting.id}/events` + (cfg.token ? "?token=" + encodeURIComponent(cfg.token) : ""));
+  ws.onmessage = (m) => {
+    let ev; try { ev = JSON.parse(m.data); } catch { return; }
+    if (ev.type === "status") setStatus(ev);
+    else if (ev.type === "heard") addHeard(ev);
+    else if (ev.type === "transcript") addEntry(ev);
+    else if (ev.type === "error") showErr(ev.message);
+    else if (ev.type === "minutes") gotMinutes(ev.minutes);
+  };
+  ws.onclose = () => { if (meeting && !meeting.done) wsRetry = setTimeout(resume, 3000); };
+}
+
+async function resume() {
+  if (!meeting || meeting.done) return;
+  try {
+    const s = await api(`/api/meetings/${meeting.id}`);
+    setStatus(s);
+    if (s.status === "ended") return loadMinutes();
+    if (s.status === "failed") return;
+    const t = await api(`/api/meetings/${meeting.id}/transcript`);
+    $("feed").innerHTML = "";
+    t.transcript.forEach(addEntry);
+    connectEvents();
+  } catch (e) {
+    $("stText").textContent = "서버 재연결 중…"; $("dot").className = "dot wait";
+    wsRetry = setTimeout(resume, 5000);
+  }
+}
+
+async function interpretNow() {
+  try { const r = await api(`/api/meetings/${meeting.id}/interpret-now`, { method: "POST" });
+        if (!r.queued) showErr("통역할 발화가 없습니다."); else showErr(""); }
+  catch (e) { showErr(e.message); }
+}
+
+async function endMeeting() {
+  if (!confirm("회의를 종료하고 회의록을 작성할까요?")) return;
+  $("endBtn").disabled = true; $("nowBtn").disabled = true;
+  $("stText").textContent = "회의록 작성 중… (약 20–40초)"; $("dot").className = "dot wait";
+  try { gotMinutes(await api(`/api/meetings/${meeting.id}/end`, { method: "POST" })); }
+  catch (e) { showErr(e.message); $("endBtn").disabled = false; }
+}
+
+async function loadMinutes() {
+  try { gotMinutes(await api(`/api/meetings/${meeting.id}/minutes`)); } catch (e) { showErr(e.message); }
+}
+
+function gotMinutes(m) {
+  if (!m || (current === "minutes" && lastMinutes && lastMinutes.meeting_id === m.meeting_id)) return;
+  if (meeting) { meeting.done = true; store.set("meeting", meeting); }
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  const hist = store.get("history", []).filter((h) => h.meeting_id !== m.meeting_id);
+  hist.unshift(m); store.set("history", hist.slice(0, 20));
+  renderMinutes(m);
+}
+
+function bi(b, langs) { return b ? `<div class="bi"><p>${esc(b.first)}</p><p>${esc(b.second)}</p></div>` : ""; }
+function list(items, langs) {
+  return items && items.length ? `<ul class="m">${items.map((b) => `<li>${bi(b)}</li>`).join("")}</ul>` : `<p class="muted">없음</p>`;
+}
+
+function renderMinutes(m) {
+  lastMinutes = m;
+  const x = m.minutes;
+  let html;
+  if (!x) {
+    html = `<div class="card"><h2>회의록 생성 실패</h2><p class="muted">${esc(m.error || "")}</p>
+      <h3>통역 기록</h3>${(m.transcript || []).map((e) => `<p>${esc(e.source_text)}<br><span class="muted">${esc(e.translation)}</span></p>`).join("")}</div>`;
+  } else {
+    const L = (m.languages || []).map((l) => LANG[l] || l).join(" / ");
+    html = `<div class="card"><h2>${esc(x.title.first)}</h2><p class="muted">${esc(x.title.second)}<br>${L} · ${esc((m.generated_at || "").slice(0, 16).replace("T", " "))}</p>
+      <h3>요약</h3>${bi(x.summary)}
+      <h3>주요 논의</h3>${list(x.key_points)}
+      <h3>합의 사항</h3>${list(x.agreed_terms)}
+      <h3>후속 조치</h3>${x.action_items.length ? `<ul class="m">${x.action_items.map((a) =>
+        `<li>${bi(a.task)}<span class="muted">담당: ${esc(a.owner) || "—"} · 기한: ${esc(a.due) || "—"}</span></li>`).join("")}</ul>` : `<p class="muted">없음</p>`}
+      <h3>미결 사항</h3>${list(x.open_issues)}</div>`;
+  }
+  $("minutesBody").innerHTML = html;
+  show("minutes");
+}
+
+function minutesText(m) {
+  const x = m.minutes; if (!x) return (m.transcript || []).map((e) => `${e.source_text}\n→ ${e.translation}`).join("\n\n");
+  const b = (v) => `${v.first}\n${v.second}`;
+  const sec = (t, a) => `■ ${t}\n` + (a.length ? a.map((v) => "- " + b(v).replace("\n", "\n  ")).join("\n") : "- 없음");
+  return [`${x.title.first}\n${x.title.second}`, "■ 요약\n" + b(x.summary), sec("주요 논의", x.key_points), sec("합의 사항", x.agreed_terms),
+    "■ 후속 조치\n" + (x.action_items.length ? x.action_items.map((a) => `- ${b(a.task).replace("\n", "\n  ")}\n  담당: ${a.owner || "—"} / 기한: ${a.due || "—"}`).join("\n") : "- 없음"),
+    sec("미결 사항", x.open_issues)].join("\n\n");
+}
+
+function shareMinutes() {
+  if (!lastMinutes) return;
+  const title = lastMinutes.minutes ? lastMinutes.minutes.title.first : "회의록";
+  const text = minutesText(lastMinutes);
+  if (window.Android) Android.share(title, text);
+  else if (navigator.share) navigator.share({ title, text });
+  else navigator.clipboard.writeText(text);
+}
+
+function renderHistory() {
+  const h = store.get("history", []);
+  $("history").innerHTML = h.length ? "" : `<p class="muted">아직 없습니다.</p>`;
+  h.forEach((m, i) => {
+    const d = document.createElement("div");
+    d.className = "hist";
+    d.innerHTML = `<b>${esc(m.minutes ? m.minutes.title.first : "회의록 (생성 실패)")}</b><div class="muted">${esc((m.generated_at || "").slice(0, 16).replace("T", " "))}</div>`;
+    d.onclick = () => renderMinutes(h[i]);
+    $("history").appendChild(d);
+  });
+}
+
+// ---- boot
+chipGroup("langs", true, 2);
+chipGroup("chars", false);
+const form = store.get("form", null);
+if (form) {
+  $("url").value = form.url || ""; $("briefing").value = form.briefing || ""; $("display").value = form.display || "";
+  document.querySelectorAll("#langs .chip").forEach((c) => c.classList.toggle("on", (form.langs || []).includes(c.dataset.v)));
+  document.querySelectorAll("#chars .chip").forEach((c) => c.classList.toggle("on", c.dataset.v === form.chars));
+}
+if (!cfg.server) show("settings");
+else if (meeting && !meeting.done) { show("live"); resume(); }
+else show("join");
+</script>
+</body>
+</html>

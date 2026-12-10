@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Annotated
 
 import anthropic
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -33,6 +34,10 @@ from .tts import synthesize
 from .voices import CHARACTERS, PROSODY, VOICES, Character, Language
 
 app = FastAPI(title="ULTIIVS Interpreter Staff", version="0.2.0")
+# The mobile app's WebView UI calls this API from a local (file://) origin.
+app.add_middleware(
+    CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
+)
 
 services = Services()
 meetings: dict[str, MeetingSession] = {}

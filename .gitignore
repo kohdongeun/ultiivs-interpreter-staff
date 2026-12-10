@@ -4,3 +4,9 @@ __pycache__/
 .env
 out/
 backend/data/
+
+# Android
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
