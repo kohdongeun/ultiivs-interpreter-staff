@@ -16,6 +16,8 @@ android {
             signingConfig signingConfigs.debug
         }
     }
+    // Same UI as the Windows desktop program (repo-root ui/).
+    sourceSets { main { assets.srcDirs = ["../../../ui"] } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

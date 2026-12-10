@@ -9,6 +9,8 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BACKEND_DIR.parent
 DATA_DIR = Path(os.environ.get("INTERPRETER_DATA_DIR", BACKEND_DIR / "data"))
 MINUTES_DIR = DATA_DIR / "minutes"
+# Shared web UI (also packaged into the Android app).
+UI_DIR = Path(os.environ.get("INTERPRETER_UI_DIR", REPO_ROOT / "ui"))
 CHROME_PROFILE_DIR = Path(os.environ.get("CHROME_PROFILE_DIR", DATA_DIR / "chrome-profile"))
 
 # Claude models. Claude 3.5 Haiku / 3.5 Sonnet are retired; these are their current successors.

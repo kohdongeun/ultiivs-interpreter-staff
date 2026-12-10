@@ -22,11 +22,11 @@ from typing import Annotated
 
 import anthropic
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi import Depends, FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from . import config
+from . import config, local_settings
 from .glossary import DOMAIN_ORDER, load_glossary
 from .interpreter import InterpretationRefused, MissingCredentials
 from .meeting import MeetingRequest, MeetingSession, Services
@@ -39,6 +39,7 @@ app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
 )
 
+local_settings.apply(local_settings.load())
 services = Services()
 meetings: dict[str, MeetingSession] = {}
 
@@ -206,6 +207,55 @@ async def bridge(ws: WebSocket, meeting_id: str) -> None:
 
 
 # ---- utilities ---------------------------------------------------------------
+# ---- UI and local settings (desktop program) --------------------------------------
+@app.get("/", include_in_schema=False)
+async def root() -> Response:
+    return RedirectResponse("/app/")
+
+
+@app.get("/app/", include_in_schema=False)
+async def ui() -> Response:
+    index = config.UI_DIR / "index.html"
+    if not index.exists():
+        raise HTTPException(404, "UI not installed")
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})
+
+
+def require_local(request: Request) -> None:
+    """Settings hold the Claude API key: only the PC itself may read or change them."""
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost"):
+        raise HTTPException(403, "Settings can only be changed on the interpreter PC")
+
+
+class SettingsUpdate(BaseModel):
+    anthropic_api_key: str | None = Field(default=None, max_length=500)
+    api_token: str | None = Field(default=None, max_length=200)
+
+
+def settings_view(request: Request) -> dict:
+    port = request.url.port or 80
+    return {
+        "has_api_key": local_settings.has_api_key(),
+        "has_api_token": bool(config.API_TOKEN),
+        "phone_urls": [f"http://{ip}:{port}" for ip in local_settings.lan_addresses()],
+        "data_dir": str(config.DATA_DIR),
+    }
+
+
+@app.get("/api/settings", dependencies=[Depends(require_local)])
+async def get_settings(request: Request) -> dict:
+    return settings_view(request)
+
+
+@app.post("/api/settings", dependencies=[Depends(require_local)])
+async def update_settings(body: SettingsUpdate, request: Request) -> dict:
+    local_settings.save(body.model_dump(exclude_none=True))
+    # Rebuild the Claude clients so a new key takes effect without a restart.
+    services.interpreter = None
+    services.minutes_writer = None
+    return settings_view(request)
+
+
 @app.get("/health")
 async def health() -> dict:
     return {"status": "ok"}

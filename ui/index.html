@@ -70,7 +70,16 @@
 
   <!-- 설정 -->
   <section class="screen" id="settings">
-    <div class="card">
+    <div class="card" id="localCard" style="display:none">
+      <label>Claude API 키</label>
+      <input id="apiKey" type="password" placeholder="sk-ant-..." autocapitalize="off" autocomplete="off">
+      <p class="muted" id="keyState"></p>
+      <button class="btn" onclick="saveLocal()">API 키 저장</button>
+      <label style="margin-top:18px">휴대폰 앱 연결 주소 (같은 Wi-Fi)</label>
+      <div id="phoneUrls" class="muted"></div>
+      <p class="muted" id="dataDir"></p>
+    </div>
+    <div class="card" id="serverCard">
       <label>통역 서버 주소</label>
       <input id="server" placeholder="http://192.168.0.10:8000" inputmode="url" autocapitalize="off">
       <label>API 토큰 (서버에 INTERPRETER_API_TOKEN을 설정한 경우)</label>
@@ -78,7 +87,7 @@
       <button class="btn" onclick="saveSettings()">저장하고 연결 확인</button>
       <p class="muted" id="health"></p>
     </div>
-    <p class="muted">휴대폰과 서버가 같은 네트워크에 있어야 합니다. 서버는 <code>uvicorn app.main:app --host 0.0.0.0 --port 8000</code>으로 실행하세요.</p>
+    <p class="muted" id="serverHelp">휴대폰과 서버가 같은 네트워크에 있어야 합니다. 서버는 <code>uvicorn app.main:app --host 0.0.0.0 --port 8000</code>으로 실행하세요.</p>
   </section>
 
   <!-- 회의 참가 -->
@@ -148,6 +157,9 @@ const store = {
 let cfg = store.get("cfg", { server: "", token: "" });
 let meeting = store.get("meeting", null);
 let ws = null, wsRetry = null, current = "join", lastMinutes = null;
+// Served by the interpreter program itself (Windows desktop) instead of the Android app's assets.
+const DESKTOP = location.protocol.startsWith("http");
+if (DESKTOP) cfg = { ...cfg, server: location.origin };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -159,7 +171,7 @@ function show(name) {
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === name));
   $("backBtn").style.visibility = name === "settings" || name === "minutes" ? "visible" : "hidden";
   $("title").textContent = { settings: "설정", join: "ULTIIVS 통역 스태프", live: "실시간 통역", minutes: "회의록" }[name];
-  if (name === "settings") { $("server").value = cfg.server; $("token").value = cfg.token; }
+  if (name === "settings") { $("server").value = cfg.server; $("token").value = cfg.token; if (DESKTOP) loadLocal(); }
   if (name === "join") renderHistory();
   showErr("");
   window.scrollTo(0, 0);
@@ -187,6 +199,29 @@ async function api(path, opts = {}) {
     throw new Error(`오류 ${res.status}: ` + (typeof d === "string" ? d : JSON.stringify(d ?? body)));
   }
   return body;
+}
+
+async function loadLocal() {
+  try {
+    const s = await api("/api/settings");
+    $("localCard").style.display = "block";
+    $("serverCard").querySelectorAll("label:first-child, #server").forEach((n) => (n.style.display = "none"));
+    $("serverHelp").style.display = "none";
+    $("keyState").textContent = s.has_api_key ? "✅ 저장됨 (바꾸려면 새 키를 입력)" : "⚠️ 키가 없습니다. 통역을 시작하려면 입력하세요.";
+    $("phoneUrls").innerHTML = s.phone_urls.length ? s.phone_urls.map((u) => `<code>${esc(u)}</code>`).join("<br>") : "네트워크 연결 없음";
+    $("dataDir").textContent = "회의록 저장 위치: " + s.data_dir + "\\minutes";
+    return s;
+  } catch (e) { return null; }
+}
+
+async function saveLocal() {
+  const key = $("apiKey").value.trim();
+  if (!key) return showErr("API 키를 입력하세요.");
+  try {
+    await api("/api/settings", { method: "POST", body: JSON.stringify({ anthropic_api_key: key }) });
+    $("apiKey").value = ""; showErr("");
+    await loadLocal();
+  } catch (e) { showErr(e.message); }
 }
 
 async function saveSettings() {
@@ -226,7 +261,7 @@ async function joinMeeting() {
   $("joinBtn").disabled = true;
   try {
     const s = await api("/api/meetings", { method: "POST", body: JSON.stringify(body) });
-    meeting = { id: s.meeting_id, languages: langs, url, startedAt: Date.now(), done: false };
+    meeting = { id: s.meeting_id, languages: langs, url, server: cfg.server, startedAt: Date.now(), done: false };
     store.set("meeting", meeting);
     store.set("form", { url, langs, briefing: body.briefing, display: $("display").value, chars: body.character });
     $("feed").innerHTML = "";
@@ -369,8 +404,8 @@ function shareMinutes() {
   const title = lastMinutes.minutes ? lastMinutes.minutes.title.first : "회의록";
   const text = minutesText(lastMinutes);
   if (window.Android) Android.share(title, text);
-  else if (navigator.share) navigator.share({ title, text });
-  else navigator.clipboard.writeText(text);
+  else if (navigator.share) navigator.share({ title, text }).catch(() => {});
+  else navigator.clipboard.writeText(text).then(() => alert("회의록을 클립보드에 복사했습니다."), () => {});
 }
 
 function renderHistory() {
@@ -394,9 +429,15 @@ if (form) {
   document.querySelectorAll("#langs .chip").forEach((c) => c.classList.toggle("on", (form.langs || []).includes(c.dataset.v)));
   document.querySelectorAll("#chars .chip").forEach((c) => c.classList.toggle("on", c.dataset.v === form.chars));
 }
-if (!cfg.server) show("settings");
-else if (meeting && !meeting.done) { show("live"); resume(); }
-else show("join");
+function boot() {
+  if (!cfg.server) show("settings");
+  else if (meeting && !meeting.done) { show("live"); resume(); }
+  else show("join");
+}
+if (DESKTOP) {
+  if (meeting && meeting.server && meeting.server !== cfg.server) meeting = null;
+  loadLocal().then((s) => (s && !s.has_api_key ? show("settings") : boot()));
+} else boot();
 </script>
 </body>
 </html>
