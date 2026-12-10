@@ -67,6 +67,9 @@ def prepare_environment(port: int) -> Path:
         # Windowed build has no console: send output to a log file.
         log = open(data / "logs" / "ultiivs.log", "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stderr = log
+    import logging
+
+    logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if not FROZEN:  # running from a source checkout
         sys.path[:0] = [str(BUNDLE / "backend"), str(BUNDLE)]
     print(f"\n=== {APP_NAME} start {time.ctime()} port={port} browser={channel} data={data}")
@@ -214,6 +217,34 @@ def selftest(port: int) -> int:
         audio = asyncio.run(synthesize("안녕하세요", "female", "ko"))
         return f"{len(audio)} bytes mp3"
 
+    def join():
+        """Join our own UI page as a 'generic' meeting: browser + media bridge + Whisper + greeting TTS."""
+        def call(method, path, body=None):
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}{path}", method=method,
+                data=json.dumps(body).encode() if body is not None else None,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=300) as r:
+                return json.loads(r.read())
+
+        mid = call("POST", "/api/meetings", {
+            "meeting_url": f"http://127.0.0.1:{port}/app/?selftest", "languages": ["ko", "id"], "character": "female",
+        })["meeting_id"]
+        deadline = time.time() + 600
+        while time.time() < deadline:
+            st = call("GET", f"/api/meetings/{mid}")
+            if st["status"] in ("live", "failed"):
+                break
+            time.sleep(2)
+        time.sleep(8)  # let the greetings play through the bridge
+        call("POST", f"/api/meetings/{mid}/end")
+        if st["status"] != "live":
+            raise RuntimeError(f"meeting {st['status']}: {st.get('detail')} / {st.get('error')}")
+        return "joined, went live, greeted, left"
+
+    if os.environ.get("ULTIIVS_SELFTEST_JOIN"):
+        check("meeting join", join)
     check("whisper runtime", whisper)
     check("avatar renderer", avatar)
     check("meeting browser", browser)

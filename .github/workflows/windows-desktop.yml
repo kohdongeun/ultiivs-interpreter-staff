@@ -45,9 +45,11 @@ jobs:
         shell: pwsh
         env:
           ULTIIVS_SELFTEST_WHISPER: tiny
+          ULTIIVS_SELFTEST_JOIN: "1"
+          WHISPER_MODEL: tiny
         run: |
           $p = Start-Process -FilePath dist\ULTIIVS\ULTIIVS.exe -ArgumentList "--selftest" -Wait -PassThru
-          Get-Content "$env:LOCALAPPDATA\ULTIIVS\logs\ultiivs.log" | Select-String -Pattern "^\[|SELFTEST|Error|Traceback" | ForEach-Object { $_.Line }
+          Get-Content "$env:LOCALAPPDATA\ULTIIVS\logs\ultiivs.log" | Select-String -Pattern "^\[|SELFTEST|Error|Traceback|Join failed|meeting" | ForEach-Object { $_.Line }
           if ($p.ExitCode -ne 0) { Get-Content "$env:LOCALAPPDATA\ULTIIVS\logs\ultiivs.log" -Tail 80; exit 1 }
 
       - name: Build installer (Inno Setup)

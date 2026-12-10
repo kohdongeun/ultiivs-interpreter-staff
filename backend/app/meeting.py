@@ -14,6 +14,7 @@ import json
 import struct
 import sys
 import time
+import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -29,6 +30,8 @@ from .minutes import MinutesWriter, save_minutes
 from .segmenter import UtteranceSegmenter
 from .stt import Transcriber
 from .tts import synthesize
+
+log = logging.getLogger(__name__)
 
 sys.path.insert(0, str(config.REPO_ROOT))
 from renderer.audio import Clip, make_clip  # noqa: E402
@@ -172,8 +175,10 @@ class MeetingSession:
             for lang in self.request.languages:
                 await self.speak(GREETINGS[lang], lang)
         except Exception as exc:
-            self.error = str(exc)
-            await self._set_status("failed", f"Join failed: {exc}")
+            # Some errors (NotImplementedError, TimeoutError) have no message: show the type too.
+            log.exception("Join failed")
+            self.error = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
+            await self._set_status("failed", f"Join failed: {self.error}")
 
     async def end(self) -> dict:
         """Leave the meeting, write bilingual minutes, save them and notify the app."""
