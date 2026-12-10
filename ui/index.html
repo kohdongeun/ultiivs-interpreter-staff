@@ -317,6 +317,16 @@ function addEntry(e) {
   d.scrollIntoView({ behavior: "smooth", block: "end" });
 }
 
+function addProcessing(e) {
+  document.querySelectorAll(".msg.heard").forEach((n) => n.remove());
+  const d = document.createElement("div");
+  d.className = "msg heard";
+  d.innerHTML = `<div class="src">🎙 말소리 인식 중… (${esc(e.seconds)}초 분량)</div>` +
+    (e.waiting ? `<div class="meta">대기 중인 발화 ${esc(e.waiting)}건</div>` : "");
+  $("feed").appendChild(d);
+  d.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
 function addHeard(e) {
   document.querySelectorAll(".msg.heard").forEach((n) => n.remove());
   const d = document.createElement("div");
@@ -336,6 +346,8 @@ function connectEvents() {
     let ev; try { ev = JSON.parse(m.data); } catch { return; }
     if (ev.type === "status") setStatus(ev);
     else if (ev.type === "heard") addHeard(ev);
+    else if (ev.type === "processing") addProcessing(ev);
+    else if (ev.type === "processed") document.querySelectorAll(".msg.heard").forEach((n) => n.remove());
     else if (ev.type === "audio") showHearing(ev);
     else if (ev.type === "transcript") addEntry(ev);
     else if (ev.type === "error") showErr(ev.message);
@@ -363,7 +375,7 @@ async function resume() {
 
 async function interpretNow() {
   try { const r = await api(`/api/meetings/${meeting.id}/interpret-now`, { method: "POST" });
-        if (!r.queued) showErr("통역할 발화가 없습니다."); else showErr(""); }
+        if (!r.queued) showErr("새로 들어온 말이 없습니다. 이전 발화는 이미 처리 중이거나 처리됐습니다."); else showErr(""); }
   catch (e) { showErr(e.message); }
 }
 

@@ -11,6 +11,9 @@ utterance itself) goes in the user message, after both breakpoints.
 
 from __future__ import annotations
 
+import re
+import logging
+
 from dataclasses import dataclass
 
 import anthropic
@@ -22,6 +25,8 @@ from .voices import LANGUAGE_NAMES
 MAX_TOKENS = 16000
 HISTORY_TURNS = 6
 
+log = logging.getLogger(__name__)
+
 SYSTEM_PROMPT = f"""You are a professional consecutive interpreter working between Korean, Indonesian and English in live online meetings: business meetings, IT and AI technical sessions, trade negotiations and concert or live-show operations.
 
 How to interpret:
@@ -31,7 +36,8 @@ How to interpret:
 - Use the glossary below for domain terms: when a glossary term appears, use its listed equivalent in the target language. For other terms, use the standard industry term.
 - Do not add anything the speaker did not say, including a time of day in greetings (안녕하십니까 is a time-neutral greeting: use e.g. "Halo" or "Salam sejahtera", not "Selamat siang").
 - Keep proper nouns, company, brand, product and model names and all numbers, dates, prices and quantities exactly; do not convert units or currencies unless the speaker does.
-- Output only the interpretation that will be spoken aloud: no quotation marks, notes, romanization or explanations. If the input contains no meaningful speech, output nothing.
+- Output only the interpretation that will be spoken aloud, entirely in the target language: no quotation marks, notes, romanization or explanations. If the input contains no meaningful speech, output nothing.
+- Your output is played to the meeting through a speaker the moment you write it. Never analyze, discuss or ask about the input, even when it is a fragment, garbled or ambiguous: when unsure what was meant, translate the words literally; output nothing only if no words are recognizable. A short fragment gets a short interpretation, e.g. <utterance>그 부분은 좀 더</utterance> -> "Bagian itu sedikit lagi".
 
 ## Glossary
 
@@ -91,8 +97,33 @@ def build_user_message(
         lines.append("Earlier in this meeting (for context and consistent terminology):")
         for turn in recent:
             lines.append(f"- [{turn.source_lang}->{turn.target_lang}] {turn.source_text} => {turn.translation}")
-    lines += ["", "Utterance to interpret:", text]
+    lines += ["", "Utterance to interpret:", f"<utterance>{text}</utterance>"]
     return "\n".join(lines)
+
+
+_HANGUL = re.compile(r"[\uac00-\ud7a3]")
+
+
+_META = re.compile(r"\b(literal|literally|fragment|recognition|interpretation|translation|rendering|wait)\b", re.I)
+
+
+def strip_commentary(source: str, output: str) -> str:
+    """Keep the interpretation when the model appends a note after a blank line."""
+    parts = [p.strip() for p in re.split(r"\n\s*\n", output) if p.strip()]
+    if len(parts) > 1 and any(source in p or _META.search(p) for p in parts[1:]):
+        return parts[0]
+    return output
+
+
+def looks_like_interpretation(source: str, output: str, target_lang: str) -> bool:
+    """Guard against commentary being spoken aloud (e.g. an analysis of a garbled fragment)."""
+    if not output:
+        return True
+    if len(output) > 3 * len(source) + 80:  # far longer than what was said
+        return False
+    if target_lang != "ko" and len(_HANGUL.findall(output)) > 0.2 * len(output):
+        return False  # mostly Korean although the target is Indonesian/English
+    return True
 
 
 class Interpreter:
@@ -129,6 +160,10 @@ class Interpreter:
                 getattr(response.stop_details, "explanation", None) or "Request was declined."
             )
         translation = "".join(b.text for b in response.content if b.type == "text").strip()
+        translation = strip_commentary(text, translation)
+        if not looks_like_interpretation(text, translation, target_lang):
+            log.warning("Dropped non-interpretation output for %r: %r", text, translation[:200])
+            translation = ""
         usage = response.usage
         return InterpretResult(
             translation=translation,

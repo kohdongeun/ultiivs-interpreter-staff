@@ -431,6 +431,10 @@ class MeetingSession:
             if audio is None:
                 return
             try:
+                await self._emit({
+                    "type": "processing", "seconds": round(len(audio) / 16000, 1),
+                    "waiting": self._utterances.qsize(),
+                })
                 await self.process_utterance(audio)
             except Exception as exc:
                 await self._emit({"type": "error", "message": f"Interpretation failed: {exc}"})
@@ -438,14 +442,19 @@ class MeetingSession:
     async def process_utterance(self, audio: np.ndarray) -> dict | None:
         started = time.perf_counter()
         heard = await self.services.transcriber.transcribe(audio, self.request.languages)
+        stt_seconds = time.perf_counter() - started
+        log.info("STT %.1fs audio -> %.1fs [%s] %r", len(audio) / 16000, stt_seconds, heard.language, heard.text)
         if not heard.text:
+            await self._emit({"type": "processed"})
             return None
         await self._emit({"type": "heard", "language": heard.language, "text": heard.text})
         target = self._other(heard.language)
         result = await self.services.get_interpreter().interpret(
             heard.text, heard.language, target, self.history(), self.request.briefing
         )
+        log.info("Interpretation %.1fs -> %r", time.perf_counter() - started - stt_seconds, result.translation)
         if not result.translation:
+            await self._emit({"type": "processed"})
             return None
         elapsed = time.monotonic() - self._t0
         entry = {

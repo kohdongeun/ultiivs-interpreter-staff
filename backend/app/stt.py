@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
 from dataclasses import dataclass
 
 import numpy as np
 
 from . import config
-from .glossary import recognition_hints
 
 
 @dataclass
@@ -37,7 +37,8 @@ class Transcriber:
                 from faster_whisper import WhisperModel
 
                 self._model = WhisperModel(
-                    self.model_size, device=self.device, compute_type=self.compute_type
+                    self.model_size, device=self.device, compute_type=self.compute_type,
+                    cpu_threads=os.cpu_count() or 4,  # default uses only 4 threads
                 )
         return self._model
 
@@ -47,22 +48,32 @@ class Transcriber:
     def transcribe_sync(self, audio: np.ndarray, languages: tuple[str, str]) -> Transcript:
         """``audio`` is 16 kHz mono float32. The language is chosen between ``languages`` only."""
         model = self._load()
-        options = dict(beam_size=5, vad_filter=True, condition_on_previous_text=False)
-        # One pass: let Whisper detect the language while transcribing. Only if it
-        # picks a language outside the meeting pair do we transcribe again, forced
-        # to the more likely of the two.
-        segments, info = model.transcribe(audio, **options)
-        probs = dict(info.all_language_probs or [])
+        # 1) Pick the language among the meeting's two only. Meeting audio (Zoom codecs, room
+        #    noise) is often detected as English with low confidence, so never trust the
+        #    unrestricted guess. Language detection only runs the encoder: cheap.
+        _, _, all_probs = model.detect_language(audio, vad_filter=True)
+        probs = dict(all_probs or [])
         language = max(languages, key=lambda lang: probs.get(lang, 0.0))
-        if info.language == language:
-            text = " ".join(s.text.strip() for s in segments).strip()
-        else:
-            segments, _ = model.transcribe(
-                audio, language=language, initial_prompt=recognition_hints(language), **options
-            )
-            text = " ".join(s.text.strip() for s in segments).strip()
+        # 2) One decode, forced to that language. No initial prompt: a prompt listing glossary
+        #    terms made Whisper "transcribe" the list itself on unclear audio. Temperature 0 with
+        #    no fallback: the fallback re-decodes up to five times and is what made a 5 s
+        #    utterance take 90 s on a laptop CPU.
+        segments, _ = model.transcribe(
+            audio,
+            language=language,
+            beam_size=5,
+            temperature=0.0,
+            vad_filter=True,
+            condition_on_previous_text=False,
+            without_timestamps=True,
+        )
+        kept = [
+            s.text.strip() for s in segments
+            # Drop what Whisper itself marks as probably not speech (noise "hallucinations").
+            if not (s.no_speech_prob > 0.6 and s.avg_logprob < -1.0) and s.compression_ratio < 2.4
+        ]
         return Transcript(
-            text=text,
+            text=" ".join(t for t in kept if t).strip(),
             language=language,
             language_probability=float(probs.get(language, 0.0)),
             duration=len(audio) / 16000,

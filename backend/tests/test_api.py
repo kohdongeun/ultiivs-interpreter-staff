@@ -190,3 +190,16 @@ def test_zoom_url_rewritten_to_web_client():
         zoom_web_client_url("https://us02web.zoom.us/j/81234567890?pwd=abc")
         == "https://app.zoom.us/wc/join/81234567890?pwd=abc"
     )
+
+
+def test_commentary_is_never_spoken():
+    from app.interpreter import looks_like_interpretation, strip_commentary
+
+    src = "대기를 또 가볍게"
+    analysis = '"대기를 또 가볍게" is a fragment from speech recognition. "대기" here most plausibly is ' * 3
+    assert not looks_like_interpretation(src, analysis, "id")
+    assert not looks_like_interpretation(src, "대기를 또 가볍게 대기를 또 가볍게", "id")
+    assert looks_like_interpretation(src, "Tunggu sebentar lagi", "id")
+    noted = 'Tunggu sebentar.\n\nHmm, wait. The source "대기를 또 가볍게" is a fragment.'
+    assert strip_commentary(src, noted) == "Tunggu sebentar."
+    assert strip_commentary("x", "Satu.\n\nDua.") == "Satu.\n\nDua."
