@@ -24,7 +24,7 @@ class Bilingual(BaseModel):
 
 class ActionItem(BaseModel):
     task: Bilingual
-    owner: str = Field(description="Person or party responsible, as named in the meeting; empty if not stated")
+    owner: str = Field(description="Name of the person responsible, only if a speaker named them for this task in the meeting; otherwise an empty string")
     due: str = Field(description="Deadline as stated in the meeting; empty if not stated")
 
 
@@ -43,6 +43,7 @@ SYSTEM = """You write accurate, concise meeting minutes from interpreted meeting
 
 Rules:
 - Use only what was said in the transcript (and the briefing for names and context). Never invent agreements, owners, numbers or dates. If something was not agreed, put it under open issues, not agreed terms.
+- Action item owner: write a person's name only when a speaker explicitly named that person as responsible for the task. If the transcript only says "we", "our side" or a company, or names nobody, leave owner empty; do not fill it from the briefing's attendee list or guess. Apply the same rule to due dates. A missing owner or due date never removes an item: still list every commitment or follow-up task that was stated (e.g. "we will complete shipment by the 15th"), with only the unknown field empty.
 - Keep all numbers, prices, quantities, dates, company, product and person names exactly as stated.
 - Every field has two versions, "first" and "second": write each in the language named for it. Both versions must say the same thing; do not summarise one more than the other.
 - Write in a professional business register (Korean: 합쇼체 or noun-ending minutes style; Indonesian: bahasa baku)."""
