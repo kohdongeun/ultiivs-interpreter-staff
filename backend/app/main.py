@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import anthropic
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,6 +31,7 @@ from . import config, local_settings
 from .glossary import DOMAIN_ORDER, load_glossary
 from .interpreter import InterpretationRefused, MissingCredentials
 from .meeting import MeetingRequest, MeetingSession, Services
+from .stt import Transcriber
 from .tts import synthesize
 from .voices import CHARACTERS, PROSODY, VOICES, Character, Language
 
@@ -230,6 +232,7 @@ def require_local(request: Request) -> None:
 class SettingsUpdate(BaseModel):
     anthropic_api_key: str | None = Field(default=None, max_length=500)
     api_token: str | None = Field(default=None, max_length=200)
+    stt_speed: Literal["accurate", "fast"] | None = None
 
 
 def settings_view(request: Request) -> dict:
@@ -239,7 +242,19 @@ def settings_view(request: Request) -> dict:
         "has_api_token": bool(config.API_TOKEN),
         "phone_urls": [f"http://{ip}:{port}" for ip in local_settings.lan_addresses()],
         "data_dir": str(config.DATA_DIR),
+        "stt_speed": stt_speed(),
     }
+
+
+def stt_speed() -> str:
+    speed = os.environ.get("INTERPRETER_STT_SPEED", "accurate")
+    return speed if speed in config.STT_MODELS else "accurate"
+
+
+def apply_stt_speed() -> None:
+    model = config.STT_MODELS[stt_speed()]
+    if services.transcriber.model_size != model:
+        services.transcriber = Transcriber(model)
 
 
 @app.get("/api/settings", dependencies=[Depends(require_local)])
@@ -249,7 +264,10 @@ async def get_settings(request: Request) -> dict:
 
 @app.post("/api/settings", dependencies=[Depends(require_local)])
 async def update_settings(body: SettingsUpdate, request: Request) -> dict:
+    if body.stt_speed and any(m.status not in ("ended", "failed") for m in meetings.values()):
+        raise HTTPException(409, "Change the recognition mode between meetings")
     local_settings.save(body.model_dump(exclude_none=True))
+    apply_stt_speed()
     # Rebuild the Claude clients so a new key takes effect without a restart.
     services.interpreter = None
     services.minutes_writer = None
@@ -325,3 +343,6 @@ async def tts(body: TTSRequest) -> Response:
     except Exception as exc:
         raise HTTPException(502, f"TTS failed: {exc}") from exc
     return Response(content=audio, media_type="audio/mpeg")
+
+
+apply_stt_speed()

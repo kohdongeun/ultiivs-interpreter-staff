@@ -14,7 +14,11 @@ from . import config
 
 SETTINGS_PATH = config.DATA_DIR / "settings.json"
 # settings.json key -> environment variable it feeds
-ENV_KEYS = {"anthropic_api_key": "INTERPRETER_ANTHROPIC_API_KEY", "api_token": "INTERPRETER_API_TOKEN"}
+ENV_KEYS = {
+    "anthropic_api_key": "INTERPRETER_ANTHROPIC_API_KEY",
+    "api_token": "INTERPRETER_API_TOKEN",
+    "stt_speed": "INTERPRETER_STT_SPEED",  # "accurate" (small) or "fast" (base)
+}
 
 
 def load() -> dict:

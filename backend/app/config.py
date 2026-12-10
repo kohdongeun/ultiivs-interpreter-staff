@@ -21,11 +21,16 @@ MINUTES_EFFORT = os.environ.get("MINUTES_EFFORT", "high")
 
 # Speech recognition (faster-whisper).
 WHISPER_MODEL = os.environ.get("WHISPER_MODEL", "small")
+# Tiny model just to choose between the meeting's two languages: a full encoder pass of the
+# main model costs as much as the transcription itself on a laptop CPU.
+WHISPER_LID_MODEL = os.environ.get("WHISPER_LID_MODEL", "tiny")
+# Settings choice "accurate" / "fast" -> main recognition model.
+STT_MODELS = {"accurate": "small", "fast": "base"}
 WHISPER_DEVICE = os.environ.get("WHISPER_DEVICE", "auto")
 WHISPER_COMPUTE_TYPE = os.environ.get("WHISPER_COMPUTE_TYPE", "int8")
 
 # End of utterance: this much silence after speech triggers interpretation.
-SILENCE_SECONDS = float(os.environ.get("SILENCE_SECONDS", "1.8"))
+SILENCE_SECONDS = float(os.environ.get("SILENCE_SECONDS", "1.4"))
 # Extra time capture stays blocked after the avatar finishes speaking (echo tail).
 ECHO_TAIL_SECONDS = float(os.environ.get("ECHO_TAIL_SECONDS", "0.5"))
 
@@ -40,6 +45,8 @@ ADMIT_TIMEOUT_SECONDS = float(os.environ.get("ADMIT_TIMEOUT_SECONDS", "300"))
 
 # Avatar video sent into the meeting.
 VIDEO_FPS = int(os.environ.get("VIDEO_FPS", "15"))
+# While the avatar is silent only breathing moves: fewer frames leave the CPU to recognition.
+VIDEO_IDLE_FPS = int(os.environ.get("VIDEO_IDLE_FPS", "5"))
 VIDEO_JPEG_QUALITY = int(os.environ.get("VIDEO_JPEG_QUALITY", "80"))
 
 # Optional shared secret for the app-facing API (Authorization: Bearer <token>).

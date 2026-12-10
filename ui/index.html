@@ -78,6 +78,12 @@
       <input id="apiKey" type="password" placeholder="sk-ant-..." autocapitalize="off" autocomplete="off">
       <p class="muted" id="keyState"></p>
       <button class="btn" onclick="saveLocal()">API 키 저장</button>
+      <label style="margin-top:18px">음성 인식 모드</label>
+      <div class="chips" id="sttSpeed">
+        <button class="chip" data-v="accurate">정확도 우선</button>
+        <button class="chip" data-v="fast">속도 우선</button>
+      </div>
+      <p class="muted">PC가 느려서 통역이 늦으면 "속도 우선"을 고르세요 (인식 약 2배 빠름, 잡음에는 조금 약함). 회의가 없을 때만 바꿀 수 있습니다.</p>
       <label style="margin-top:18px">휴대폰 앱 연결 주소 (같은 Wi-Fi)</label>
       <div id="phoneUrls" class="muted"></div>
       <p class="muted" id="dataDir"></p>
@@ -213,6 +219,7 @@ async function loadLocal() {
     $("serverHelp").style.display = "none";
     $("keyState").textContent = s.has_api_key ? "✅ 저장됨 (바꾸려면 새 키를 입력)" : "⚠️ 키가 없습니다. 통역을 시작하려면 입력하세요.";
     $("phoneUrls").innerHTML = s.phone_urls.length ? s.phone_urls.map((u) => `<code>${esc(u)}</code>`).join("<br>") : "네트워크 연결 없음";
+    document.querySelectorAll("#sttSpeed .chip").forEach((c) => c.classList.toggle("on", c.dataset.v === s.stt_speed));
     $("dataDir").textContent = "회의록 저장 위치: " + s.data_dir + "\\minutes";
     return s;
   } catch (e) { return null; }
@@ -455,6 +462,14 @@ function renderHistory() {
     $("history").appendChild(d);
   });
 }
+
+$("sttSpeed").addEventListener("click", async (ev) => {
+  const b = ev.target.closest(".chip"); if (!b || b.classList.contains("on")) return;
+  try {
+    await api("/api/settings", { method: "POST", body: JSON.stringify({ stt_speed: b.dataset.v }) });
+    showErr(""); await loadLocal();
+  } catch (e) { showErr(e.message); }
+});
 
 // ---- boot
 chipGroup("langs", true, 2);

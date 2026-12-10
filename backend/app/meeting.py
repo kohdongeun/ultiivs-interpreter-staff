@@ -146,6 +146,7 @@ class MeetingSession:
         self.bridge = None  # WebSocket from the meeting page
         self.bridge_ready = asyncio.Event()
         self._utterances: asyncio.Queue[np.ndarray | None] = asyncio.Queue()
+        self._speech: asyncio.Queue[tuple[str, str] | None] = asyncio.Queue()
         self._playback: dict[int, asyncio.Event] = {}
         self._clips: dict[int, Clip] = {}
         self._next_clip = 1
@@ -374,9 +375,9 @@ class MeetingSession:
         return True
 
     async def _video_loop(self) -> None:
-        interval = 1.0 / self.avatar.fps
         while True:
             started = time.perf_counter()
+            interval = 1.0 / (self.avatar.fps if self.avatar.clip is not None else config.VIDEO_IDLE_FPS)
             ws = self.bridge
             if ws is not None:
                 jpeg = await asyncio.to_thread(self.avatar.render_jpeg)
@@ -425,10 +426,25 @@ class MeetingSession:
     def history(self) -> list[Turn]:
         return [Turn(e["source_lang"], e["target_lang"], e["source_text"], e["translation"]) for e in self.transcript]
 
+    async def _speaker(self) -> None:
+        """Speaks interpretations in order, while the worker already recognizes the next utterance."""
+        while True:
+            item = await self._speech.get()
+            if item is None:
+                return
+            try:
+                await self.speak(*item)
+            except Exception as exc:
+                await self._emit({"type": "error", "message": f"Speaking failed: {exc}"})
+
     async def _worker(self) -> None:
+        speaker = asyncio.create_task(self._speaker())
+        self._tasks.append(speaker)
         while True:
             audio = await self._utterances.get()
             if audio is None:
+                await self._speech.put(None)
+                await asyncio.wait([speaker], timeout=120)
                 return
             try:
                 await self._emit({
@@ -473,5 +489,5 @@ class MeetingSession:
         }
         self.transcript.append(entry)
         await self._emit({"type": "transcript", **entry})
-        await self.speak(result.translation, target)
+        await self._speech.put((result.translation, target))
         return entry

@@ -64,6 +64,7 @@ class Transcriber:
     ) -> None:
         self.model_size, self.device, self.compute_type = model_size, device, compute_type
         self._model = None
+        self._lid_model = None
         self._lock = threading.Lock()
 
     def _load(self):
@@ -77,8 +78,24 @@ class Transcriber:
                 )
         return self._model
 
+    def _load_lid(self):
+        """Small model used only for language identification (falls back to the main model)."""
+        with self._lock:
+            if self._lid_model is None:
+                if not config.WHISPER_LID_MODEL or config.WHISPER_LID_MODEL == self.model_size:
+                    self._lid_model = False
+                else:
+                    from faster_whisper import WhisperModel
+
+                    self._lid_model = WhisperModel(
+                        config.WHISPER_LID_MODEL, device=self.device, compute_type=self.compute_type,
+                        cpu_threads=os.cpu_count() or 4,
+                    )
+        return self._lid_model or self._load()
+
     def warm_up(self) -> None:
         self._load()
+        self._load_lid()
 
     def transcribe_sync(self, audio: np.ndarray, languages: tuple[str, str]) -> Transcript:
         """``audio`` is 16 kHz mono float32. The language is chosen between ``languages`` only."""
@@ -88,7 +105,7 @@ class Transcriber:
         # 1) Pick the language among the meeting's two only. Meeting audio (Zoom codecs, room
         #    noise) is often detected as English with low confidence, so never trust the
         #    unrestricted guess. Language detection only runs the encoder: cheap.
-        _, _, all_probs = model.detect_language(audio, vad_filter=True)
+        _, _, all_probs = self._load_lid().detect_language(audio, vad_filter=True)
         probs = dict(all_probs or [])
         language = max(languages, key=lambda lang: probs.get(lang, 0.0))
         top3 = sorted(probs.items(), key=lambda kv: -kv[1])[:3]
