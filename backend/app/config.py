@@ -11,23 +11,6 @@ DATA_DIR = Path(os.environ.get("INTERPRETER_DATA_DIR", BACKEND_DIR / "data"))
 MINUTES_DIR = DATA_DIR / "minutes"
 CHROME_PROFILE_DIR = Path(os.environ.get("CHROME_PROFILE_DIR", DATA_DIR / "chrome-profile"))
 
-# Claude API credentials. INTERPRETER_ANTHROPIC_API_KEY takes precedence over the SDK's usual
-# ANTHROPIC_API_KEY (some hosts, e.g. Claude Code cloud sessions, reserve that variable). When it
-# is used, requests go to the public API unless INTERPRETER_ANTHROPIC_BASE_URL says otherwise.
-ANTHROPIC_API_KEY = os.environ.get("INTERPRETER_ANTHROPIC_API_KEY") or None
-ANTHROPIC_BASE_URL = os.environ.get("INTERPRETER_ANTHROPIC_BASE_URL") or (
-    "https://api.anthropic.com" if ANTHROPIC_API_KEY else None
-)
-
-
-def anthropic_client():
-    import anthropic
-
-    if ANTHROPIC_API_KEY:
-        return anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY, base_url=ANTHROPIC_BASE_URL)
-    return anthropic.AsyncAnthropic()  # ANTHROPIC_API_KEY or another SDK credential
-
-
 # Claude models. Claude 3.5 Haiku / 3.5 Sonnet are retired; these are their current successors.
 INTERPRET_MODEL = os.environ.get("INTERPRET_MODEL", "claude-haiku-5-5")
 INTERPRET_EFFORT = os.environ.get("INTERPRET_EFFORT", "low")
@@ -59,3 +42,17 @@ VIDEO_JPEG_QUALITY = int(os.environ.get("VIDEO_JPEG_QUALITY", "80"))
 
 # Optional shared secret for the app-facing API (Authorization: Bearer <token>).
 API_TOKEN = os.environ.get("INTERPRETER_API_TOKEN") or None
+
+# Claude API credential and endpoint. INTERPRETER_ANTHROPIC_API_KEY is a fallback for hosts that
+# reserve or strip ANTHROPIC_API_KEY (e.g. Claude Code cloud sessions). The endpoint is pinned so a
+# host-level ANTHROPIC_BASE_URL meant for another tool is not picked up.
+ANTHROPIC_BASE_URL = os.environ.get("INTERPRETER_ANTHROPIC_BASE_URL", "https://api.anthropic.com")
+
+
+def make_anthropic_client():
+    import anthropic
+
+    return anthropic.AsyncAnthropic(
+        api_key=os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("INTERPRETER_ANTHROPIC_API_KEY"),
+        base_url=ANTHROPIC_BASE_URL,
+    )

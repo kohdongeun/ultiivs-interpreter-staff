@@ -97,8 +97,7 @@ def build_user_message(
 
 class Interpreter:
     def __init__(self, client: anthropic.AsyncAnthropic | None = None, model: str | None = None) -> None:
-        # Reads ANTHROPIC_API_KEY (or another configured credential) from the environment.
-        self.client = client or config.anthropic_client()
+        self.client = client or config.make_anthropic_client()
         self.model = model or config.INTERPRET_MODEL
 
     async def interpret(

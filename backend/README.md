@@ -90,7 +90,7 @@ When `INTERPRETER_API_TOKEN` is set, app calls must send `Authorization: Bearer 
 ```bash
 pip install -r requirements.txt
 playwright install chrome        # or set CHROME_EXECUTABLE to an existing Chrome/Chromium
-export ANTHROPIC_API_KEY=sk-ant-...   # or INTERPRETER_ANTHROPIC_API_KEY (takes precedence; use it where ANTHROPIC_API_KEY is reserved, e.g. Claude Code cloud sessions)
+export ANTHROPIC_API_KEY=sk-ant-...   # or INTERPRETER_ANTHROPIC_API_KEY where ANTHROPIC_API_KEY is reserved (e.g. Claude Code cloud sessions)
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
@@ -100,6 +100,8 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Main settings, all in `app/config.py`:
 
+- `INTERPRETER_ANTHROPIC_API_KEY`: used when `ANTHROPIC_API_KEY` is unset (Claude Code cloud sessions do not pass `ANTHROPIC_API_KEY` through)
+- `INTERPRETER_ANTHROPIC_BASE_URL` (default `https://api.anthropic.com`): Claude API endpoint; `ANTHROPIC_BASE_URL` is deliberately ignored
 - `SILENCE_SECONDS` (default 1.8): silence that ends an utterance
 - `ECHO_TAIL_SECONDS` (default 0.5): extra time capture stays blocked after speech
 - `WHISPER_MODEL` (default `small`): use `medium` or `large-v3` with a GPU for better accuracy; `WHISPER_DEVICE` and `WHISPER_COMPUTE_TYPE` choose the device

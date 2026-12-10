@@ -61,7 +61,7 @@ def format_transcript(entries: list[dict]) -> str:
 
 class MinutesWriter:
     def __init__(self, client: anthropic.AsyncAnthropic | None = None, model: str | None = None) -> None:
-        self.client = client or config.anthropic_client()
+        self.client = client or config.make_anthropic_client()
         self.model = model or config.MINUTES_MODEL
 
     async def write(
