@@ -6,6 +6,9 @@ and needs network access for edge-tts and the Whisper model, so it only runs
 with RUN_E2E=1:
 
     RUN_E2E=1 CHROME_EXECUTABLE=/path/to/chrome pytest tests/test_meeting_e2e.py -s
+
+Add E2E_REAL_CLAUDE=1 to use the real Claude interpreter and minutes writer
+instead of fakes (needs an API key; costs a few cents).
 """
 
 import json
@@ -71,9 +74,11 @@ def test_meeting_end_to_end(tmp_path):
     importlib.reload(meeting)
     importlib.reload(main)
 
+    real_claude = os.environ.get("E2E_REAL_CLAUDE") == "1"
     fake = FakeInterpreter()
-    main.services.interpreter = fake
-    main.services.minutes_writer = FakeMinutesWriter()
+    if not real_claude:
+        main.services.interpreter = fake
+        main.services.minutes_writer = FakeMinutesWriter()
 
     # Serve the fake meeting page and collect its reports.
     site = tmp_path / "site"
@@ -130,7 +135,11 @@ def test_meeting_end_to_end(tmp_path):
         entry = transcript[0]
         assert entry["source_lang"] == "ko" and entry["target_lang"] == "id"
         assert "통역" in entry["source_text"]
-        assert fake.calls[0][3] == "PT Maju 와의 수출 상담"
+        if real_claude:
+            assert entry["usage"]["output_tokens"] > 0
+            assert "penerjemah" in entry["translation"].lower()  # "interpreter" in Indonesian
+        else:
+            assert fake.calls[0][3] == "PT Maju 와의 수출 상담"
 
         # Let the interpretation play out (with the echo path live) and confirm
         # the bot's own Indonesian voice was not picked up as a new utterance.
@@ -145,7 +154,11 @@ def test_meeting_end_to_end(tmp_path):
         assert last["greetings"] >= 3  # two greetings + the interpretation were played
 
         minutes = api.post(f"/api/meetings/{mid}/end").json()
-        assert minutes["minutes"]["summary"]["first"] == entry["source_text"]
+        print("MINUTES", json.dumps(minutes.get("minutes"), ensure_ascii=False, indent=1))
+        if real_claude:
+            assert minutes["minutes"]["summary"]["first"] and minutes["minutes"]["summary"]["second"]
+        else:
+            assert minutes["minutes"]["summary"]["first"] == entry["source_text"]
         assert Path(minutes["files"]["markdown"]).exists()
         assert api.get(f"/api/meetings/{mid}").json()["status"] == "ended"
     finally:

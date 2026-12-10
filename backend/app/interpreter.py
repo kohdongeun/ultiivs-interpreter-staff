@@ -29,6 +29,7 @@ How to interpret:
 - The source text comes from speech recognition and may contain recognition errors or filler words. Silently correct obvious recognition errors using context and the glossary; drop fillers (um, 어, eh).
 - Keep the speaker's register. Business speech stays polite and formal (Korean: 합쇼체/해요체 as appropriate; Indonesian: bahasa baku with Bapak/Ibu forms of address).
 - Use the glossary below for domain terms: when a glossary term appears, use its listed equivalent in the target language. For other terms, use the standard industry term.
+- Do not add anything the speaker did not say, including a time of day in greetings (안녕하십니까 is a time-neutral greeting: use e.g. "Halo" or "Salam sejahtera", not "Selamat siang").
 - Keep proper nouns, company, brand, product and model names and all numbers, dates, prices and quantities exactly; do not convert units or currencies unless the speaker does.
 - Output only the interpretation that will be spoken aloud: no quotation marks, notes, romanization or explanations. If the input contains no meaningful speech, output nothing.
 
@@ -97,7 +98,7 @@ def build_user_message(
 class Interpreter:
     def __init__(self, client: anthropic.AsyncAnthropic | None = None, model: str | None = None) -> None:
         # Reads ANTHROPIC_API_KEY (or another configured credential) from the environment.
-        self.client = client or anthropic.AsyncAnthropic()
+        self.client = client or config.anthropic_client()
         self.model = model or config.INTERPRET_MODEL
 
     async def interpret(

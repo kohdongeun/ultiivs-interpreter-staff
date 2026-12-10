@@ -158,9 +158,13 @@ class MeetingSession:
         self._tasks.append(asyncio.create_task(self._run()))
 
     async def _run(self) -> None:
+        # Load (and on first use download) the Whisper model while joining, so the
+        # first utterance does not pay for it.
+        warm_up = asyncio.create_task(asyncio.to_thread(self.services.transcriber.warm_up))
         try:
             await self.bot.join()
             await asyncio.wait_for(self.bridge_ready.wait(), timeout=30)
+            await warm_up
             await self._set_status("live", "Interpreting")
             self._tasks.append(asyncio.create_task(self._video_loop()))
             self._worker_task = asyncio.create_task(self._worker())

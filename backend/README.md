@@ -90,7 +90,7 @@ When `INTERPRETER_API_TOKEN` is set, app calls must send `Authorization: Bearer 
 ```bash
 pip install -r requirements.txt
 playwright install chrome        # or set CHROME_EXECUTABLE to an existing Chrome/Chromium
-export ANTHROPIC_API_KEY=sk-ant-...
+export ANTHROPIC_API_KEY=sk-ant-...   # or INTERPRETER_ANTHROPIC_API_KEY (takes precedence; use it where ANTHROPIC_API_KEY is reserved, e.g. Claude Code cloud sessions)
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
@@ -111,6 +111,7 @@ Main settings, all in `app/config.py`:
 ```bash
 pytest -q          # unit tests: no network, no API key
 RUN_E2E=1 CHROME_EXECUTABLE=/path/to/chrome pytest tests/test_meeting_e2e.py -s
+RUN_E2E=1 E2E_REAL_CLAUDE=1 ...   # same, with the real Claude interpreter and minutes (a few cents)
 ```
 
 The end-to-end test runs the real pipeline against a simulated WebRTC meeting page (`tests/fake_meeting/meeting.html`): Chromium, media bridge, faster-whisper, edge-tts and the avatar video. Only Claude is faked. The test checks four things:

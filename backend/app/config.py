@@ -11,6 +11,23 @@ DATA_DIR = Path(os.environ.get("INTERPRETER_DATA_DIR", BACKEND_DIR / "data"))
 MINUTES_DIR = DATA_DIR / "minutes"
 CHROME_PROFILE_DIR = Path(os.environ.get("CHROME_PROFILE_DIR", DATA_DIR / "chrome-profile"))
 
+# Claude API credentials. INTERPRETER_ANTHROPIC_API_KEY takes precedence over the SDK's usual
+# ANTHROPIC_API_KEY (some hosts, e.g. Claude Code cloud sessions, reserve that variable). When it
+# is used, requests go to the public API unless INTERPRETER_ANTHROPIC_BASE_URL says otherwise.
+ANTHROPIC_API_KEY = os.environ.get("INTERPRETER_ANTHROPIC_API_KEY") or None
+ANTHROPIC_BASE_URL = os.environ.get("INTERPRETER_ANTHROPIC_BASE_URL") or (
+    "https://api.anthropic.com" if ANTHROPIC_API_KEY else None
+)
+
+
+def anthropic_client():
+    import anthropic
+
+    if ANTHROPIC_API_KEY:
+        return anthropic.AsyncAnthropic(api_key=ANTHROPIC_API_KEY, base_url=ANTHROPIC_BASE_URL)
+    return anthropic.AsyncAnthropic()  # ANTHROPIC_API_KEY or another SDK credential
+
+
 # Claude models. Claude 3.5 Haiku / 3.5 Sonnet are retired; these are their current successors.
 INTERPRET_MODEL = os.environ.get("INTERPRET_MODEL", "claude-haiku-5-5")
 INTERPRET_EFFORT = os.environ.get("INTERPRET_EFFORT", "low")
