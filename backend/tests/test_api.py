@@ -153,9 +153,9 @@ def test_minutes_are_bilingual_and_saved(fake_claude, tmp_path):
     assert call["fallbacks"] == "default"
     assert '"first" = Korean, "second" = Indonesian' in call["messages"][0]["content"]
     saved = save_minutes("m1", minutes, ("ko", "id"), {"meeting_url": "https://x"}, transcript, tmp_path)
-    data = json.loads((tmp_path / "m1.json").read_text())
+    data = json.loads((tmp_path / "m1.json").read_text(encoding="utf-8"))
     assert data["minutes"]["action_items"][0]["owner"] == "김 과장"
-    md = (tmp_path / "m1.md").read_text()
+    md = (tmp_path / "m1.md").read_text(encoding="utf-8")
     assert "FOB 부산" in md and "견적서 송부" in md
     assert saved["markdown"].endswith("m1.md")
 
